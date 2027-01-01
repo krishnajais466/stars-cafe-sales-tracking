@@ -112,7 +112,7 @@ input,select{width:100%;min-height:50px;padding:11px 12px;border:1px solid #a99f
 .amount-wrap{position:relative}
 .amount-wrap span{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-weight:800;color:var(--muted)}
 .amount-wrap input{padding-left:30px;font-weight:800;font-size:18px;min-height:52px}
-.seg{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:7px;margin-top:10px}
+.seg{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;gap:7px;margin-top:10px}
 .seg button.on-credit{background:#7a3b12;border-color:#7a3b12;color:#fff}
 .credit-line{margin:10px 0 0;font-size:14px;color:#f2d98c;font-weight:700}
 .credit-card{border:1.5px solid #d9a05b;background:#fff8e6;border-radius:14px;padding:12px 14px;margin:9px 0}
@@ -129,6 +129,10 @@ input,select{width:100%;min-height:50px;padding:11px 12px;border:1px solid #a99f
 .seg button.on-online{background:#8a6414;border-color:#8a6414;color:#fff}
 .seg button.on-pending{background:#fff4cf;border-color:var(--gold);color:var(--gold2)}
 .seg button.on-check{background:#fdecec;border-color:var(--red);color:var(--red)}
+.seg button.on-partial{background:#fff4cf;border-color:var(--gold);color:var(--gold2)}
+.paid-row{display:flex;align-items:center;gap:8px;grid-column:1/-1;font-size:13px;font-weight:700}
+.paid-row input{width:110px}
+.paid-row .due{color:#7a3b12}
 .row-bottom{display:flex;gap:9px;margin-top:10px}
 .row-bottom input{flex:1;min-height:46px}
 .del-btn{flex:0 0 auto;width:50px;border:1.5px solid var(--red);background:#fff;color:var(--red);border-radius:12px;font-size:19px;font-weight:800}
@@ -296,7 +300,7 @@ main{padding:18px 16px 104px}
 
       <div class="card" id="scanCard">
         <h2>Diary scan</h2>
-        <div class="notice"><b>How to read the diary:</b> Left number = quantity. Middle = item. Right = price. <b>Paid</b> = Cash. <b>Paid On / On / Online</b> = Online. A person name = Credit for that person.</div>
+        <div class="notice"><b>How to read the diary:</b> Left number = quantity. Middle = item. Right = price. <b>Paid</b> = Cash. <b>Paid On / On / Online</b> = Online. <b>No Paid written</b> = Credit (a name means that person's credit). <b>Partial Paid</b> = some paid, rest due.</div>
 
         <label for="saleDate">Sales date</label>
         <input id="saleDate" type="date">
@@ -447,13 +451,13 @@ const sampleRows = [
   {group:1,qty:1,item:'Cheese Garlic Bread',amount:100,status:'credit',note:'Name written: Sushant',person:'Sushant'},
   {group:1,qty:1,item:'W.S. Pasta',amount:150,status:'credit',note:'Name written: Sushant',person:'Sushant'},
   {group:2,qty:3,item:'Coke',amount:90,status:'credit',note:'Name written: Sushant',person:'Sushant'},
-  {group:3,qty:1,item:'P.P. Fries',amount:125,status:'online',note:'110 + 15, Paid On',person:''},
+  {group:3,qty:1,item:'Peri Peri Fries',amount:125,status:'online',note:'110 + 15, Paid On',person:''},
   {group:3,qty:1,item:'P. Pizza',amount:200,status:'online',note:'Paid On',person:''},
   {group:4,qty:2,item:'Tea',amount:40,status:'check',note:'Bike (check meaning)',person:''},
-  {group:5,qty:1,item:'A. Tea',amount:25,status:'online',note:'Paid On',person:''},
-  {group:6,qty:3,item:'Milk',amount:90,status:'cash',note:'Paid = Cash',person:''},
+  {group:5,qty:1,item:'Adrak Tea',amount:25,status:'online',note:'Paid On',person:''},
+  {group:6,qty:3,item:'Amul Kadai Milk',amount:90,status:'cash',note:'Paid = Cash',person:''},
   {group:6,qty:1,item:'P. Pizza',amount:200,status:'cash',note:'Paid = Cash',person:''},
-  {group:7,qty:1,item:'V.T. Sa (check)',amount:90,status:'online',note:'Paid On',person:''},
+  {group:7,qty:1,item:'Veg Toast Sa (check)',amount:90,status:'online',note:'Paid On',person:''},
   {group:7,qty:1,item:'Fries',amount:100,status:'online',note:'Paid On',person:''},
   {group:7,qty:1,item:'Water',amount:10,status:'online',note:'Paid On',person:''}
 ];
@@ -470,7 +474,8 @@ function savePeople(list){ localStorage.setItem(peopleKey,JSON.stringify(list));
 function cleanPhone(v){ let d=String(v||'').replace(/\D/g,''); if(d.length===10) d='91'+d; return d; }
 function phoneFor(name){ const f=loadPeople().find(x=>x.name.toLowerCase()===String(name).trim().toLowerCase()); return f?cleanPhone(f.phone):''; }
 function loadPayments(){ try{return JSON.parse(localStorage.getItem(payKey)||localStorage.getItem(oldPayKey)||'[]');}catch{return [];} }
-function normStatus(st){ if(st==='pending'||st==='udhar') return 'credit'; if(st==='paid') return 'cash'; return ['cash','online','credit','check'].includes(st)?st:'check'; }
+function normStatus(st){ if(st==='pending'||st==='udhar') return 'credit'; if(st==='paid') return 'cash'; return ['cash','online','credit','check','partial'].includes(st)?st:'check'; }
+function dueOf(r){ const st=normStatus(r.status); if(st==='credit') return +r.amount||0; if(st==='partial') return Math.max(0,(+r.amount||0)-(+r.paidAmount||0)); return 0; }
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function loadSaved(){
@@ -562,19 +567,33 @@ function renderRows(){
     note.oninput=()=>{row.note=note.value;};
 
     const seg=document.createElement('div'); seg.className='seg';
-    [['cash','Cash'],['online','Online'],['credit','Credit'],['check','Check']].forEach(([value,text])=>{
+    [['cash','Cash'],['online','Online'],['credit','Credit'],['partial','Partial'],['check','Check']].forEach(([value,text])=>{
       const b=document.createElement('button'); b.type='button'; b.textContent=text;
       if(normStatus(row.status)===value) b.className='on-'+value; b.setAttribute('aria-pressed', normStatus(row.status)===value ? 'true':'false');
       b.onclick=()=>{
         row.status=value;
+        if(value==='partial' && !row.paidMode) row.paidMode='cash';
         seg.querySelectorAll('button').forEach(x=>{x.className='';x.setAttribute('aria-pressed','false');}); b.setAttribute('aria-pressed','true');
         b.className='on-'+value;
+        paidRow.style.display=value==='partial'?'flex':'none';
         renderAnalysis();
       };
       seg.append(b);
     });
 
-    sub.append(chip,personRow,note,seg);
+    const paidRow=document.createElement('div'); paidRow.className='paid-row';
+    paidRow.style.display=normStatus(row.status)==='partial'?'flex':'none';
+    const paidLabel=document.createElement('span'); paidLabel.textContent='Paid ₹';
+    const paidInput=document.createElement('input'); paidInput.type='number'; paidInput.min='0';
+    paidInput.inputMode='numeric'; paidInput.value=row.paidAmount||0;
+    paidInput.setAttribute('aria-label','Partial paid amount rupees');
+    const dueText=document.createElement('span'); dueText.className='due';
+    const showDue=()=>{ dueText.textContent='Due '+money(dueOf(row)); };
+    paidInput.oninput=()=>{ row.paidAmount=Math.min(+row.amount||0,Math.max(0,+paidInput.value||0)); showDue(); renderAnalysis(); };
+    showDue();
+    paidRow.append(paidLabel,paidInput,dueText);
+
+    sub.append(chip,personRow,note,seg,paidRow);
     card.append(main,sub); holder.append(card);
   });
   $('emptyRows').hidden=shown!==0;
@@ -598,18 +617,20 @@ function renderAnalysis(){
   $('qtyCount').textContent=t.qty;
   $('avgBill').textContent=money(t.avg);
 
-  const statusTotals={cash:0,online:0,credit:0,check:0};
-  rows.forEach(r=>{const st=normStatus(r.status); statusTotals[st]=(statusTotals[st]||0)+(+r.amount||0);});
+  const statusTotals={cash:0,online:0,credit:0,check:0,partialDue:0};
+  rows.forEach(r=>{const st=normStatus(r.status);
+    if(st==='partial'){ statusTotals.partialDue+=dueOf(r); statusTotals[r.paidMode==='online'?'online':'cash']+=Math.min(+r.amount||0,+r.paidAmount||0); }
+    else statusTotals[st]=(statusTotals[st]||0)+(+r.amount||0);});
   const pills=$('statusPills'); pills.textContent='';
-  [['Cash',statusTotals.cash],['Online',statusTotals.online],['Credit',statusTotals.credit],['Check',statusTotals.check]].forEach(([label,value])=>{
+  [['Cash',statusTotals.cash],['Online',statusTotals.online],['Credit',statusTotals.credit],['Partial due',statusTotals.partialDue],['Check',statusTotals.check]].forEach(([label,value])=>{
     const pill=document.createElement('span'); pill.className='pill'; pill.textContent=label+': '+money(value); pills.append(pill);
   });
 
   const byPerson=new Map();
   rows.forEach(r=>{
     const name=(r.person||'').trim()||'No name written';
-    const old=byPerson.get(name)||{name,total:0,cash:0,online:0,credit:0,check:0,bills:new Set()};
-    old.total+=+r.amount||0; const st=normStatus(r.status); old[st]=(old[st]||0)+(+r.amount||0); old.bills.add(r.group);
+    const old=byPerson.get(name)||{name,total:0,cash:0,online:0,credit:0,check:0,partialDue:0,bills:new Set()};
+    old.total+=+r.amount||0; const st=normStatus(r.status); if(st==='partial'){ old.partialDue+=dueOf(r); old[r.paidMode==='online'?'online':'cash']+=Math.min(+r.amount||0,+r.paidAmount||0); } else old[st]=(old[st]||0)+(+r.amount||0); old.bills.add(r.group);
     byPerson.set(name,old);
   });
   const plist=$('personList'); plist.textContent='';
@@ -618,7 +639,7 @@ function renderAnalysis(){
     const left=document.createElement('div');
     const nm=document.createElement('b'); nm.textContent=per.name;
     const sub=document.createElement('div'); sub.className='small';
-    sub.textContent=per.bills.size+' bills · Cash '+money(per.cash)+' · Online '+money(per.online)+' · Credit '+money(per.credit)+' · Check '+money(per.check);
+    sub.textContent=per.bills.size+' bills · Cash '+money(per.cash)+' · Online '+money(per.online)+' · Credit '+money(per.credit)+' · Partial due '+money(per.partialDue)+' · Check '+money(per.check);
     left.append(nm,sub);
     const amt=document.createElement('div'); amt.className='amt'; amt.textContent=money(per.total);
     card.append(left,amt); plist.append(card);
@@ -657,32 +678,52 @@ function creditByPerson(){
   const get=name=>{ if(!map.has(name)) map.set(name,{name,today:0,previous:0,payment:0}); return map.get(name); };
   rows.forEach(r=>{
     const name=(r.person||'').trim();
-    if(name && normStatus(r.status)==='credit') get(name).today+=+r.amount||0;
+    if(name) get(name).today+=dueOf(r);
   });
   const saved=loadSaved(); const cur=$('saleDate').value;
   Object.keys(saved).forEach(date=>{
     if(date===cur) return;
     (saved[date].rows||[]).forEach(r=>{
       const name=(r.person||'').trim();
-      if(name && normStatus(r.status)==='credit') get(name).previous+=+r.amount||0;
+      if(name) get(name).previous+=dueOf(r);
     });
   });
   loadPayments().forEach(pay=>{
     const name=(pay.person||'').trim();
     if(name) get(name).payment+=+pay.amount||0;
   });
-  return [...map.values()].map(u=>({...u,balance:u.previous+u.today-u.payment}))
+  return [...map.values()].filter(u=>u.previous||u.today||u.payment).map(u=>({...u,balance:u.previous+u.today-u.payment}))
     .sort((a,b)=>b.balance-a.balance);
+}
+function unnamedDue(){
+  let due=0;
+  rows.forEach(r=>{ if(!(r.person||'').trim()) due+=dueOf(r); });
+  const saved=loadSaved(); const cur=$('saleDate').value;
+  Object.keys(saved).forEach(date=>{ if(date===cur) return;
+    (saved[date].rows||[]).forEach(r=>{ if(!(r.person||'').trim()) due+=dueOf(r); }); });
+  return due;
 }
 function renderCredit(byPerson){
   const list=creditByPerson();
-  const totalDue=list.reduce((s,u)=>s+Math.max(0,u.balance),0);
+  const noNameDue=unnamedDue();
+  const totalDue=list.reduce((s,u)=>s+Math.max(0,u.balance),0)+noNameDue;
   $('sumCredit').textContent='Credit due: '+money(totalDue);
   const holder=$('creditList'); holder.textContent='';
-  if(!list.length){
+  if(!list.length && !noNameDue){
     const p=document.createElement('p'); p.className='small';
-    p.textContent='No one has a credit balance yet. A name in the diary means Credit for that person.';
+    p.textContent='No one has a credit balance yet. No Paid written in the diary means Credit.';
     holder.append(p);
+  }
+  if(noNameDue){
+    const card=document.createElement('div'); card.className='credit-card';
+    const top=document.createElement('div'); top.className='top';
+    const nm=document.createElement('b'); nm.textContent='No name written';
+    const balance=document.createElement('div'); balance.className='balance';
+    balance.textContent=money(noNameDue)+' due';
+    top.append(nm,balance);
+    const sub=document.createElement('div'); sub.className='small';
+    sub.textContent='No Paid written, so this is credit. Add the person name on the item to record it under that person.';
+    card.append(top,sub); holder.append(card);
   }
   list.forEach(u=>{
     const card=document.createElement('div'); card.className='credit-card';
@@ -844,15 +885,24 @@ function cleanScanRows(list){
   return list.slice(0,200).map((r,i)=>{
     let status=normStatus(String(r.status||'').toLowerCase());
     const person=String(r.person||'').trim().slice(0,60);
-    const note=String(r.note||'').trim().slice(0,120);
+    let note=String(r.note||'').trim().slice(0,120);
     const hint=(note+' '+String(r.paymentText||'')).toLowerCase();
-    if(/paid\s*on|online|\bon\b|upi|gpay|phonepe|paytm/.test(hint)) status='online';
-    else if(/\bpaid\b|\bcash\b/.test(hint)) status='cash';
-    else if(person && status==='check') status='credit';
-    if(status==='credit' && !person) status='check';
     const qty=Math.min(99,Math.max(1,Math.round(+r.qty||1)));
     const amount=Math.max(0,Math.round(+r.amount||0));
-    return {group:Math.max(1,Math.round(+r.group||i+1)),qty,item:String(r.item||'').trim().slice(0,80)||'Check item name',amount,status,note,person:status==='credit'?person:person};
+    let paidAmount=Math.max(0,Math.round(+r.paidAmount||0));
+    let paidMode=['cash','online'].includes(String(r.paidMode||'').toLowerCase())?String(r.paidMode).toLowerCase():'';
+    const onlineWord=/paid\s*on|online|\bon\b|upi|gpay|phonepe|paytm/.test(hint);
+    if(/partial|part\s*paid|half\s*paid|aadha|adha/.test(hint) || status==='partial'){
+      status='partial'; paidMode=onlineWord?'online':'cash'; paidAmount=Math.min(paidAmount,amount);
+      if(amount>0 && paidAmount>=amount) status=paidMode;
+    }
+    else if(onlineWord){ status='online'; paidMode='online'; paidAmount=amount; }
+    else if(/\bpaid\b|\bcash\b/.test(hint)){ status='cash'; paidMode='cash'; paidAmount=amount; }
+    else if(person){ status='credit'; paidMode=''; paidAmount=0; }
+    else if(String(r.paymentText||'').trim()){ status='check'; paidMode=''; paidAmount=0; }
+    else { status='credit'; paidMode=''; paidAmount=0;
+      if(!note.toLowerCase().includes('no paid written')) note=note?note+', No Paid written, credit. Add person name.':'No Paid written, credit. Add person name.'; }
+    return {group:Math.max(1,Math.round(+r.group||i+1)),qty,item:String(r.item||'').trim().slice(0,80)||'Check item name',amount,status,paidAmount,paidMode,note,person};
   }).filter(r=>r.amount>0);
 }
 $('scanBtn').onclick=async()=>{
@@ -951,8 +1001,8 @@ $('clearRowsBtn').onclick=()=>{
 };
 $('csvBtn').onclick=()=>{
   const esc=v=>{let t=String(v??''); if(/^[=+\-@\t\r]/.test(t)) t="'"+t; return '"'+t.replaceAll('"','""')+'"';};
-  const lines=[['Date','Bill','Person','Qty','Item','Amount','Payment','Note'].join(',')];
-  rows.forEach(r=>lines.push([$('saleDate').value,r.group,r.person||'',r.qty,r.item,r.amount,normStatus(r.status),r.note].map(esc).join(',')));
+  const lines=[['Date','Bill','Person','Qty','Item','Amount','Payment','Paid Amount','Due','Note'].join(',')];
+  rows.forEach(r=>lines.push([$('saleDate').value,r.group,r.person||'',r.qty,r.item,r.amount,normStatus(r.status),normStatus(r.status)==='partial'?(+r.paidAmount||0):'',dueOf(r)||'',r.note].map(esc).join(',')));
   download('stars-cafe-sales-'+($('saleDate').value||'preview')+'.csv',lines.join('\n'),'text/csv');
   setMsg('saveMsg','CSV downloaded.');
 };

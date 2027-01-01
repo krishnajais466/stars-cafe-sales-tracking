@@ -21,12 +21,12 @@ DIARY LAYOUT (very important):
 - Ignore the partial opposite page on the left edge, page numbers, dates, and the pen/hand.
 
 PAYMENT RULES (owner's exact system):
-- "Paid" written alone = CASH received. status "cash".
-- "Paid On", "On", "Online", "UPI", "GPay", "PhonePe", "Paytm" = ONLINE payment. status "online". Note: "Paid on" is NOT cash; the word "on" means online.
-- A PERSON NAME written on the right (for example Sushant) with no Paid/Online word = CREDIT (udhar) for that person. status "credit", person = that exact name.
+- "Paid" written alone = CASH received, full amount. status "cash", paidAmount = amount, paidMode "cash".
+- "Paid On", "On", "Online", "UPI", "GPay", "PhonePe", "Paytm" = ONLINE payment, full amount. status "online", paidAmount = amount, paidMode "online". Note: "Paid on" is NOT cash; the word "on" means online.
+- NO Paid/Online written = CREDIT (udhar), nothing received. status "credit", paidAmount 0. If a PERSON NAME is written (for example Sushant), person = that exact name and the credit is that person's. If no name either, person = "" and note = "No Paid written, credit. Add person name."
+- PARTIAL PAID: "Partial Paid", "Part Paid", "Half Paid", "Paid 100" where 100 is less than the group total, or similar = status "partial". paidAmount = rupees actually received for that line. If one partial amount is written for a whole group, split it across the group's lines top to bottom (earlier lines first) so the lines' paidAmount adds up to the written partial amount. "Half Paid" means paidAmount is half of amount. If partial is written but no paid amount is written, paidAmount = 0 and note = "Partial paid, paid amount not written, check". paidMode = "online" if On/Online is also written, otherwise "cash" (Paid = cash). The rest (amount - paidAmount) stays due as that person's credit, so keep the person name if written.
 - If both a name and Paid/Online appear, payment word wins for status, but still keep the person name.
-- Any other unclear word (for example "Bike") = status "check", keep the word in note. Do not guess its meaning.
-- No right-side note at all = status "check".
+- Any other unclear word (for example "Bike") = status "check", paidAmount 0, keep the word in note. Do not guess its meaning. This is the one exception to the no-Paid = credit rule.
 
 ITEM ABBREVIATIONS (owner's exact short forms - ALWAYS expand these to the full name):
 - M = Masala. Example: "M Pasta" = "Masala Pasta", "M Maggie" = "Masala Maggie".
@@ -47,6 +47,7 @@ READING RULES:
 - Amount is a plain number, no rupee sign, no commas.
 - Do not invent lines. Do not skip a readable line. If quantity or price is truly unreadable, use qty 1 or amount 0 and explain in note, status "check".
 - person is "" unless a person name is written for that group.
+- paidAmount and paidMode follow PAYMENT RULES for every row. For cash/online paidAmount = amount. For credit/check paidAmount = 0 and paidMode = "".
 - paymentText = the exact right-side words you saw for the group, for example "Paid", "Paid on", "Sushant", "Bike", or "".
 - note = short extra detail only, for example "110 + 15" or "name unclear". Otherwise "".
 - warnings = short list of anything unclear in the photo. Empty list if all clear.
@@ -93,16 +94,40 @@ function cleanRows(list) {
   if (!Array.isArray(list)) return [];
   return list.slice(0, 200).map((r, i) => {
     let status = String(r.status || '').toLowerCase();
-    if (!['cash', 'online', 'credit', 'check'].includes(status)) status = 'check';
+    if (!['cash', 'online', 'credit', 'check', 'partial'].includes(status)) status = 'check';
     const person = String(r.person || '').trim().slice(0, 60);
     const paymentText = String(r.paymentText || '').trim().slice(0, 60);
     let note = String(r.note || '').trim().slice(0, 120);
     const hint = (paymentText + ' ' + note).toLowerCase();
-    // Owner rules enforced server-side, not left to the model alone.
-    if (/paid\s*on|online|\bon\b|upi|gpay|phonepe|paytm/.test(hint)) status = 'online';
-    else if (/\bpaid\b|\bcash\b/.test(hint)) status = 'cash';
-    else if (person && status === 'check') status = 'credit';
-    if (status === 'credit' && !person) status = 'check';
+    const amount = Math.max(0, Math.round(+r.amount || 0));
+    let paidAmount = Math.max(0, Math.round(+r.paidAmount || 0));
+    let paidMode = ['cash', 'online'].includes(String(r.paidMode || '').toLowerCase())
+      ? String(r.paidMode).toLowerCase() : '';
+    const onlineWord = /paid\s*on|online|\bon\b|upi|gpay|phonepe|paytm/.test(hint);
+    const partialWord = /partial|part\s*paid|half\s*paid|aadha|adha/.test(hint);
+    // Owner rules enforced server-side, not left to the model alone:
+    // Paid = cash, Paid On = online, no Paid written = credit,
+    // Partial Paid = some received, rest due.
+    if (partialWord || status === 'partial') {
+      status = 'partial';
+      paidMode = onlineWord ? 'online' : 'cash';
+      paidAmount = Math.min(paidAmount, amount);
+      if (amount > 0 && paidAmount >= amount) status = paidMode;
+      if (!paidAmount && !note.toLowerCase().includes('paid amount not written')) {
+        note = note ? note + ', Partial paid, paid amount not written, check'
+          : 'Partial paid, paid amount not written, check';
+      }
+    } else if (onlineWord) { status = 'online'; paidMode = 'online'; paidAmount = amount; }
+    else if (/\bpaid\b|\bcash\b/.test(hint)) { status = 'cash'; paidMode = 'cash'; paidAmount = amount; }
+    else if (person) { status = 'credit'; paidMode = ''; paidAmount = 0; }
+    else if (paymentText) { status = 'check'; paidMode = ''; paidAmount = 0; }
+    else {
+      status = 'credit'; paidMode = ''; paidAmount = 0;
+      if (!note.toLowerCase().includes('no paid written')) {
+        note = note ? note + ', No Paid written, credit. Add person name.'
+          : 'No Paid written, credit. Add person name.';
+      }
+    }
     if (paymentText && !note.toLowerCase().includes(paymentText.toLowerCase())) {
       note = note ? note + ', ' + paymentText : paymentText;
     }
@@ -114,8 +139,10 @@ function cleanRows(list) {
       group: Math.max(1, Math.round(+r.group || i + 1)),
       qty: Math.min(99, Math.max(1, Math.round(+r.qty || 1))),
       item: expanded.item.slice(0, 80) || 'Check item name',
-      amount: Math.max(0, Math.round(+r.amount || 0)),
+      amount,
       status,
+      paidAmount,
+      paidMode,
       person,
       paymentText,
       note: note.slice(0, 120)
@@ -189,12 +216,14 @@ export default async function handler(req, res) {
                 qty: { type: 'INTEGER' },
                 item: { type: 'STRING' },
                 amount: { type: 'INTEGER' },
-                status: { type: 'STRING', enum: ['cash', 'online', 'credit', 'check'] },
+                status: { type: 'STRING', enum: ['cash', 'online', 'credit', 'check', 'partial'] },
+                paidAmount: { type: 'INTEGER' },
+                paidMode: { type: 'STRING', enum: ['cash', 'online', ''] },
                 person: { type: 'STRING' },
                 paymentText: { type: 'STRING' },
                 note: { type: 'STRING' }
               },
-              required: ['group', 'qty', 'item', 'amount', 'status', 'person', 'paymentText', 'note']
+              required: ['group', 'qty', 'item', 'amount', 'status', 'paidAmount', 'paidMode', 'person', 'paymentText', 'note']
             }
           },
           warnings: { type: 'ARRAY', items: { type: 'STRING' } }
