@@ -74,3 +74,11 @@ Pattern from the owner's confirmed shortcuts: flavour initial(s) + category word
 - Every scan page has a time limit on the phone and on the server. If one page takes too long, that page is skipped with a clear message and the next page starts, so scanning can never sit stuck on "page 2 of 4" forever.
 - While scanning, a progress box shows the current page, pages done and seconds taken, with a Cancel Scan button. Cancelling keeps pages already finished in Items.
 - Photo decode on the phone also has a time limit with a fallback, and uploads are slightly smaller so pages scan faster on mobile data.
+
+## Credit person page (tap a name)
+
+- In Credit, tap any name (for example Bike or Bank) to open that person's own page.
+- The page shows every credit entry for that name date-wise, newest date first, with bill number, quantity, item and due amount. Partial bills show bill amount, paid amount and due. Payments received also appear on their date, so the balance reconciles.
+- Total credit, payments received and balance due are summarised at the top, and a sticky total balance bar stays at the bottom of the page.
+- A small WhatsApp reminder is ready for every person. The message can be customised per person and saved; {name} and {amount} fill automatically with the person's name and current balance. The WhatsApp number is written inline on the page, no popup.
+- Payment received can also be added from the person's page. Credit with no name written opens the same date-wise page without a reminder.

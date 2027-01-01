@@ -342,6 +342,33 @@ main{padding:18px 16px 104px}
 .progress-fill{height:100%;width:0;background:linear-gradient(90deg,var(--green2),var(--gold));border-radius:99px;transition:width .35s ease}
 #cancelScanBtn{display:none;margin-top:10px}
 #cancelScanBtn.show{display:block}
+
+/* Credit person page: tap a name, date-wise hisaab, total at bottom */
+.credit-open{display:block;width:100%;text-align:left;border:0;background:transparent;padding:0;color:inherit;white-space:normal}
+.credit-open .view-hint{display:block;margin-top:7px;color:var(--green2);font-weight:800;font-size:14px}
+.back-btn{width:auto;padding:11px 16px;font-size:15px}
+.person-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-top:14px}
+.person-head h2{font-size:24px;margin:0}
+.person-head .balance{font-size:22px;font-weight:800;color:#7a3b12;white-space:nowrap;text-align:right}
+.person-summary{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:14px 0}
+.person-summary div{background:#fff8e6;border:1px solid #e2c66d;border-radius:13px;padding:10px}
+.person-summary span{display:block;font-size:12px;color:var(--muted);font-weight:700}
+.person-summary b{display:block;font-size:17px;margin-top:2px;font-variant-numeric:tabular-nums slashed-zero}
+.credit-date{margin:16px 0 0;border:1.5px solid var(--line);border-radius:15px;overflow:hidden;background:#fff}
+.credit-date-head{display:flex;justify-content:space-between;gap:10px;background:var(--green);color:#fff;padding:10px 13px;font-weight:800}
+.credit-date-head .day-total{color:#f2d98c;white-space:nowrap}
+.credit-entry{display:flex;justify-content:space-between;gap:12px;padding:11px 13px;border-top:1px solid #eee2c6}
+.credit-entry:first-of-type{border-top:0}
+.credit-entry .entry-main{min-width:0}
+.credit-entry .entry-item{font-weight:700}
+.credit-entry .entry-sub{font-size:13px;color:var(--muted);margin-top:2px}
+.credit-entry .entry-amt{font-weight:800;color:#7a3b12;white-space:nowrap;font-variant-numeric:tabular-nums slashed-zero}
+.credit-entry.paid-entry .entry-amt{color:var(--green2)}
+.person-total-bar{position:sticky;bottom:92px;z-index:6;margin-top:16px;background:#173d2a;color:#fff;border-radius:16px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;box-shadow:0 8px 22px rgba(23,61,42,.28)}
+.person-total-bar span{font-size:14px;color:#f3d98b;font-weight:700}
+.person-total-bar b{font-size:26px;white-space:nowrap;font-variant-numeric:tabular-nums slashed-zero}
+textarea{width:100%;min-height:104px;padding:11px 12px;border:1px solid #a99f87;border-radius:12px;background:#fff;color:var(--ink);font:inherit;font-size:16px;line-height:1.45;resize:vertical}
+.reminder-preview{background:#e7f0e8;border-radius:12px;padding:11px 12px;margin-top:10px;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
 </style>
 </head>
 <body>
@@ -542,7 +569,7 @@ main{padding:18px 16px 104px}
       <div class="card">
         <h2>Credit</h2>
         <div class="credit-total"><span>Total credit due</span><b id="creditPageTotal">₹0</b></div>
-        <p class="small">All credit hisaab is here, separate from Analysis. Balance due, WhatsApp reminder and payments received.</p>
+        <p class="small">All credit hisaab is here, separate from Analysis. Tap any name, like Bike or Bank, to open that person page with date-wise hisaab, total at the bottom and a custom WhatsApp reminder.</p>
         <h3>Add a credit person</h3>
         <p class="small">Add the name once. Then select that name on any item and tap Credit. The record will stay under that person.</p>
         <div class="credit-form">
@@ -562,6 +589,49 @@ main{padding:18px 16px 104px}
         </div>
         <div class="pay-list" id="payList"></div>
         <p class="msg" id="payMsg" aria-live="polite"></p>
+      </div>
+    </section>
+
+
+    <!-- CREDIT PERSON: date-wise hisaab for one name -->
+    <section class="view" id="view-credit-person" aria-label="Credit person hisaab">
+      <div class="card">
+        <button class="btn light back-btn" id="creditPersonBack" type="button">&larr; Back to Credit</button>
+        <div class="person-head">
+          <div>
+            <h2 id="creditPersonName">Credit</h2>
+            <p class="small" id="creditPersonSub" style="margin:4px 0 0">Date-wise credit hisaab</p>
+          </div>
+          <div class="balance" id="creditPersonBalance">₹0 due</div>
+        </div>
+        <div class="person-summary">
+          <div><span>Total credit</span><b id="creditPersonCredit">₹0</b></div>
+          <div><span>Payments received</span><b id="creditPersonPaid">₹0</b></div>
+          <div><span>Balance due</span><b id="creditPersonDue">₹0</b></div>
+        </div>
+        <h3>Date-wise hisaab</h3>
+        <div id="creditPersonEntries"></div>
+        <div class="person-total-bar"><span id="creditPersonTotalLabel">Total balance due</span><b id="creditPersonTotal">₹0</b></div>
+
+        <div id="creditPersonReminderBox">
+          <h3>WhatsApp reminder</h3>
+          <p class="small">Small reminder is ready below. Change the words to make a custom reminder for this person. Write {name} and {amount} and they will fill automatically.</p>
+          <label for="creditPersonPhone">WhatsApp number</label>
+          <input id="creditPersonPhone" type="tel" inputMode="numeric" placeholder="WhatsApp number" aria-label="WhatsApp number for this person">
+          <label for="creditPersonReminder">Custom reminder message</label>
+          <textarea id="creditPersonReminder" aria-label="Custom reminder message"></textarea>
+          <div class="reminder-preview" id="creditPersonReminderPreview" aria-live="polite"></div>
+          <div class="btn-row">
+            <button class="btn light" id="creditPersonSaveReminder" type="button">Save Custom Reminder</button>
+            <button class="btn goldbtn" id="creditPersonSendReminder" type="button">Send on WhatsApp</button>
+          </div>
+          <p class="msg" id="creditPersonMsg" aria-live="polite"></p>
+          <h3>Payment received from this person</h3>
+          <div class="pay-row">
+            <label for="creditPersonPayAmount">Payment received (rupees)</label><input id="creditPersonPayAmount" type="number" min="0" inputMode="numeric" placeholder="₹ Payment received" aria-label="Payment amount rupees">
+            <button class="btn goldbtn" id="creditPersonPayBtn" type="button">Add Payment</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -655,7 +725,8 @@ $('saleDate').addEventListener('change',()=>{
 /* Bottom nav + quick buttons */
 function showView(name){
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+name));
-  document.querySelectorAll('.navbtn').forEach(b=>{const on=b.dataset.view===name;b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+  const navName=name==='credit-person'?'credit':name;
+  document.querySelectorAll('.navbtn').forEach(b=>{const on=b.dataset.view===navName;b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   window.scrollTo({top:0,behavior:reduceMotion?'auto':'smooth'});
 }
 document.querySelectorAll('.navbtn').forEach(b=>b.onclick=()=>showView(b.dataset.view));
@@ -950,9 +1021,113 @@ function renderAnalysis(){
   updateReportVisibility();
 }
 
+let openCreditName=null;
+const defaultReminderTemplate="Hello {name}, this is Star's Cafe. Your credit balance is {amount}. Please pay when possible. Thank you.";
+function personRecord(name){ return loadPeople().find(x=>x.name.trim().toLowerCase()===String(name||'').trim().toLowerCase()); }
+function reminderTemplateFor(name){ const rec=personRecord(name); return (rec&&rec.reminder)||defaultReminderTemplate; }
+function fillReminder(template,name,balance){ return String(template||defaultReminderTemplate).replaceAll('{name}',name).replaceAll('{amount}',money(Math.max(0,balance))); }
+function reminderTextFor(name,balance){ return fillReminder(reminderTemplateFor(name),name,balance); }
+function savePersonDetails(name,phone,reminder){
+  const people=loadPeople().filter(x=>x.name.trim().toLowerCase()!==String(name).trim().toLowerCase());
+  const old=personRecord(name)||{};
+  people.push({name,phone:phone?cleanPhone(phone).slice(-10):(old.phone||''),reminder:reminder||old.reminder||''});
+  savePeople(people);
+}
+function creditEntriesFor(name){
+  const target=String(name||'').trim().toLowerCase();
+  const byDate=new Map(); let totalCredit=0,totalPaid=0;
+  const add=(date,entry)=>{ if(!byDate.has(date)) byDate.set(date,[]); byDate.get(date).push(entry); };
+  const scanRows=(date,list)=>{ (list||[]).forEach(r=>{
+    const rowName=(r.person||'').trim().toLowerCase();
+    if(target?rowName!==target:rowName!=='') return;
+    const due=dueOf(r); if(due<=0) return;
+    totalCredit+=due;
+    add(date,{kind:'credit',bill:r.group,qty:+r.qty||0,item:(r.item||'').trim()||'Item',amount:+r.amount||0,due,paidAmount:+r.paidAmount||0,status:normStatus(r.status),note:(r.note||'').trim()});
+  }); };
+  const cur=$('saleDate').value||todayISO();
+  scanRows(cur,rows);
+  const saved=loadSaved();
+  Object.keys(saved).forEach(date=>{ if(date!==cur) scanRows(date,saved[date].rows||[]); });
+  if(target) loadPayments().forEach(pay=>{
+    if((pay.person||'').trim().toLowerCase()!==target) return;
+    const amount=+pay.amount||0; if(amount<=0) return;
+    totalPaid+=amount;
+    add(pay.date||cur,{kind:'payment',amount});
+  });
+  const dates=[...byDate.keys()].sort().reverse();
+  return {byDate,dates,totalCredit,totalPaid,balance:totalCredit-totalPaid};
+}
+function updateReminderPreview(){
+  if(!openCreditName) return;
+  const data=creditEntriesFor(openCreditName);
+  $('creditPersonReminderPreview').textContent=fillReminder($('creditPersonReminder').value,openCreditName,data.balance);
+}
+function renderCreditPerson(resetReminder=false){
+  if(openCreditName===null) return;
+  const name=openCreditName;
+  const data=creditEntriesFor(name);
+  $('creditPersonName').textContent=name||'No name written';
+  $('creditPersonSub').textContent=name?'Date-wise credit hisaab for '+name:'Credit with no name written in the diary. Add the name on the item in Items.';
+  $('creditPersonBalance').textContent=data.balance>=0?money(data.balance)+' due':money(-data.balance)+' advance';
+  $('creditPersonCredit').textContent=money(data.totalCredit);
+  $('creditPersonPaid').textContent=money(data.totalPaid);
+  $('creditPersonDue').textContent=money(Math.max(0,data.balance));
+  $('creditPersonTotalLabel').textContent=data.balance>=0?'Total balance due':'Total advance';
+  $('creditPersonTotal').textContent=money(Math.abs(data.balance));
+  const holder=$('creditPersonEntries'); holder.textContent='';
+  if(!data.dates.length){
+    const p=document.createElement('p'); p.className='small';
+    p.textContent='No credit entries yet for this name.';
+    holder.append(p);
+  }
+  data.dates.forEach(date=>{
+    const entries=data.byDate.get(date);
+    const dayCredit=entries.filter(e=>e.kind==='credit').reduce((sum,e)=>sum+e.due,0);
+    const dayPaid=entries.filter(e=>e.kind==='payment').reduce((sum,e)=>sum+e.amount,0);
+    const box=document.createElement('div'); box.className='credit-date';
+    const head=document.createElement('div'); head.className='credit-date-head';
+    const d=document.createElement('span'); d.textContent=prettyDate(date);
+    const dt=document.createElement('span'); dt.className='day-total';
+    dt.textContent=dayPaid?money(dayCredit)+' credit · '+money(dayPaid)+' paid':money(dayCredit);
+    head.append(d,dt); box.append(head);
+    entries.forEach(e=>{
+      const row=document.createElement('div'); row.className='credit-entry'+(e.kind==='payment'?' paid-entry':'');
+      const main=document.createElement('div'); main.className='entry-main';
+      const item=document.createElement('div'); item.className='entry-item';
+      const sub=document.createElement('div'); sub.className='entry-sub';
+      const amt=document.createElement('div'); amt.className='entry-amt';
+      if(e.kind==='payment'){
+        item.textContent='Payment received';
+        sub.textContent='Credit balance reduced';
+        amt.textContent='-'+money(e.amount);
+      }else{
+        item.textContent=(e.qty?e.qty+' × ':'')+e.item;
+        sub.textContent='Bill '+e.bill+(e.status==='partial'?' · Bill '+money(e.amount)+', paid '+money(e.paidAmount)+', due '+money(e.due):' · Credit');
+        if(e.note) sub.textContent+=' · '+e.note;
+        amt.textContent=money(e.due);
+      }
+      main.append(item,sub); row.append(main,amt); box.append(row);
+    });
+    holder.append(box);
+  });
+  const reminderBox=$('creditPersonReminderBox');
+  reminderBox.style.display=name?'':'none';
+  if(name&&resetReminder){
+    const rec=personRecord(name);
+    $('creditPersonPhone').value=rec&&rec.phone?rec.phone:'';
+    $('creditPersonReminder').value=reminderTemplateFor(name);
+    setMsg('creditPersonMsg','');
+  }
+  if(name) updateReminderPreview();
+}
+function openCreditPerson(name){
+  openCreditName=name;
+  renderCreditPerson(true);
+  showView('credit-person');
+}
 function creditByPerson(){
   const map=new Map();
-  const get=name=>{ if(!map.has(name)) map.set(name,{name,today:0,previous:0,payment:0}); return map.get(name); };
+  const get=name=>{ const key=name.trim().toLowerCase(); if(!map.has(key)) map.set(key,{name:name.trim(),today:0,previous:0,payment:0}); return map.get(key); };
   rows.forEach(r=>{
     const name=(r.person||'').trim();
     if(name) get(name).today+=dueOf(r);
@@ -1001,7 +1176,11 @@ function renderCredit(){
     top.append(nm,balance);
     const sub=document.createElement('div'); sub.className='small';
     sub.textContent='No Paid written, so this is credit. Add the person name on the item to record it under that person.';
-    card.append(top,sub); holder.append(card);
+    const open=document.createElement('button'); open.type='button'; open.className='credit-open';
+    open.setAttribute('aria-label','Open date-wise hisaab for credit with no name written');
+    const hint=document.createElement('span'); hint.className='view-hint'; hint.textContent='Tap to see date-wise hisaab \u203a';
+    open.append(top,sub,hint); open.onclick=()=>openCreditPerson('');
+    card.append(open); holder.append(card);
   }
   list.forEach(u=>{
     const card=document.createElement('div'); card.className='credit-card';
@@ -1012,20 +1191,20 @@ function renderCredit(){
     top.append(nm,balance);
     const sub=document.createElement('div'); sub.className='small';
     sub.textContent='Previous credit '+money(u.previous)+' · Credit today '+money(u.today)+' · Payments received '+money(u.payment);
-    card.append(top,sub);
+    const open=document.createElement('button'); open.type='button'; open.className='credit-open';
+    open.setAttribute('aria-label','Open date-wise credit hisaab for '+u.name);
+    const hint=document.createElement('span'); hint.className='view-hint'; hint.textContent='Tap to see date-wise hisaab \u203a';
+    open.append(top,sub,hint); open.onclick=()=>openCreditPerson(u.name);
+    card.append(open);
     if(u.balance>0){
       const wa=document.createElement('button'); wa.type='button'; wa.className='wa-btn';
       wa.textContent='WhatsApp Reminder';
-      const msg='Hello '+u.name+', this is Star\'s Cafe. Your credit balance is '+money(u.balance)+'. Please pay when possible. Thank you.';
+      const msg=reminderTextFor(u.name,u.balance);
       const phone=phoneFor(u.name);
-      wa.onclick=e=>{
+      wa.onclick=()=>{
         if(phone){ window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(msg),'_blank','noopener'); return; }
-        const entered=prompt('WhatsApp number for '+u.name+' (10 digits)');
-        const cleaned=cleanPhone(entered);
-        if(cleaned.length<12){ setMsg('personMsg','Write a correct 10 digit WhatsApp number.',false); return; }
-        const people=loadPeople().filter(x=>x.name.toLowerCase()!==u.name.toLowerCase());
-        people.push({name:u.name,phone:cleaned.slice(-10)}); savePeople(people); renderAnalysis();
-        window.open('https://wa.me/'+cleaned+'?text='+encodeURIComponent(msg),'_blank','noopener');
+        openCreditPerson(u.name);
+        setMsg('creditPersonMsg','Add the WhatsApp number for '+u.name+' here, then tap Send on WhatsApp.',false);
       };
       card.append(wa);
     }
@@ -1266,7 +1445,39 @@ function saveDay(msgId){
   saved[date]={savedAt:new Date().toISOString(),rows:structuredClone(clean)};
   localStorage.setItem(storageKey,JSON.stringify(saved));
   rows=structuredClone(clean); 
-  renderRows(); renderAnalysis(); renderHistory(); updateReportVisibility();
+  $('creditPersonBack').onclick=()=>showView('credit');
+$('creditPersonReminder').addEventListener('input',updateReminderPreview);
+$('creditPersonSaveReminder').onclick=()=>{
+  if(!openCreditName) return;
+  const phone=$('creditPersonPhone').value.trim();
+  if(phone&&cleanPhone(phone).length<12){setMsg('creditPersonMsg','Write a correct 10 digit WhatsApp number.',false);return;}
+  savePersonDetails(openCreditName,phone,$('creditPersonReminder').value.trim()||defaultReminderTemplate);
+  renderAnalysis(); renderCreditPerson(false);
+  setMsg('creditPersonMsg','Custom reminder saved for '+openCreditName+'.');
+};
+$('creditPersonSendReminder').onclick=()=>{
+  if(!openCreditName) return;
+  const phone=cleanPhone($('creditPersonPhone').value);
+  if(phone.length<12){setMsg('creditPersonMsg','Add the 10 digit WhatsApp number for '+openCreditName+' first.',false);return;}
+  savePersonDetails(openCreditName,phone,$('creditPersonReminder').value.trim()||defaultReminderTemplate);
+  const data=creditEntriesFor(openCreditName);
+  const msg=fillReminder($('creditPersonReminder').value,openCreditName,data.balance);
+  renderAnalysis(); renderCreditPerson(false);
+  setMsg('creditPersonMsg','Opening WhatsApp for '+openCreditName+'.');
+  window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(msg),'_blank','noopener');
+};
+$('creditPersonPayBtn').onclick=()=>{
+  if(!openCreditName) return;
+  const amount=Math.max(0,+$('creditPersonPayAmount').value||0);
+  if(!amount){setMsg('creditPersonMsg','Write the payment amount.',false);return;}
+  const pays=loadPayments();
+  pays.push({id:Date.now()+'-'+Math.random().toString(36).slice(2,7),person:openCreditName,amount,date:$('saleDate').value||todayISO()});
+  localStorage.setItem(payKey,JSON.stringify(pays));
+  $('creditPersonPayAmount').value='';
+  renderAnalysis(); renderCreditPerson(false);
+  setMsg('creditPersonMsg','Payment of '+money(amount)+' added for '+openCreditName+'. Balance updated below.');
+};
+renderRows(); renderAnalysis(); renderHistory(); updateReportVisibility();
   setMsg(msgId,'Saved. Total for '+date+': '+money(totals(clean).total)+'.');
 }
 
