@@ -378,6 +378,10 @@ textarea{width:100%;min-height:104px;padding:11px 12px;border:1px solid #a99f87;
 .sync-user{display:none;margin-top:12px}
 .sync-user.show{display:block}
 #syncLoginBox.hide{display:none}
+.remember-row{display:flex;gap:10px;align-items:center;margin-top:14px;font-weight:700;font-size:15px;cursor:pointer}
+.remember-row input{width:24px;height:24px;min-height:24px;flex:0 0 auto}
+#syncCard.logged-in .sync-intro{display:none}
+#syncCard{margin-top:0}
 .reminder-preview{background:#e7f0e8;border-radius:12px;padding:11px 12px;margin-top:10px;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
 </style>
 </head>
@@ -396,6 +400,35 @@ textarea{width:100%;min-height:104px;padding:11px 12px;border:1px solid #a99f87;
   <main>
     <!-- HOME -->
     <section class="view active" id="view-home" aria-label="Home">
+      <div class="card" id="syncCard">
+        <h2>Login &amp; Sync</h2>
+        <p class="small sync-intro">Login with the same account on phone and iPad. Saved days, credit hisaab, payments and cash entries will sync on both. Only your login can see your data.</p>
+        <div class="sync-status" id="syncStatus" aria-live="polite"><b>Checking login...</b></div>
+        <div id="syncLoginBox">
+          <button class="btn goldbtn" id="googleLoginBtn" type="button" style="margin-top:12px">Login with Google</button>
+          <label for="syncEmail">Email</label>
+          <input id="syncEmail" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="Email">
+          <label for="syncPassword">Password</label>
+          <input id="syncPassword" type="password" autocomplete="current-password" placeholder="Password">
+          <label class="remember-row" for="rememberMe"><input id="rememberMe" type="checkbox" checked> Remember me on this device</label>
+          <div class="btn-row">
+            <button class="btn" id="emailLoginBtn" type="button">Login</button>
+            <button class="btn light" id="emailSignupBtn" type="button">Create Account</button>
+          </div>
+          <button class="btn light" id="forgotPasswordBtn" type="button" style="margin-top:10px">Forgot Password</button>
+          <p class="small">Remember me is ON, so your login stays saved on this device. First time with email? Tap Create Account once, then use the same email and password on iPad. Google login is easier: same Google account on both.</p>
+        </div>
+        <div class="sync-user" id="syncUserBox">
+          <p class="small" id="syncUserText"></p>
+          <div class="btn-row">
+            <button class="btn goldbtn" id="syncNowBtn" type="button">Sync Now</button>
+            <button class="btn light" id="syncLogoutBtn" type="button">Logout</button>
+          </div>
+        </div>
+        <p class="msg" id="syncMsg" aria-live="polite"></p>
+      </div>
+
+
       <div class="summary">
         <p class="label">Today's total sales</p>
         <p class="total" id="sumTotal">₹0</p>
@@ -411,32 +444,6 @@ textarea{width:100%;min-height:104px;padding:11px 12px;border:1px solid #a99f87;
         </div>
         <p class="credit-line" id="sumCredit">Credit due: ₹0</p>
         <p class="home-note" id="homeNote"></p>
-      </div>
-
-      <div class="card" id="syncCard">
-        <h2>Login &amp; Sync</h2>
-        <p class="small">Login with the same account on phone and iPad. Saved days, credit hisaab, payments and cash entries will sync on both. Only your login can see your data.</p>
-        <div class="sync-status" id="syncStatus" aria-live="polite"><b>Checking login...</b></div>
-        <div id="syncLoginBox">
-          <button class="btn goldbtn" id="googleLoginBtn" type="button" style="margin-top:12px">Login with Google</button>
-          <label for="syncEmail">Email</label>
-          <input id="syncEmail" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="Email">
-          <label for="syncPassword">Password</label>
-          <input id="syncPassword" type="password" autocomplete="current-password" placeholder="Password">
-          <div class="btn-row">
-            <button class="btn" id="emailLoginBtn" type="button">Login</button>
-            <button class="btn light" id="emailSignupBtn" type="button">Create Account</button>
-          </div>
-          <p class="small">First time with email? Tap Create Account once, then use the same email and password on iPad. Google login is easier: same Google account on both.</p>
-        </div>
-        <div class="sync-user" id="syncUserBox">
-          <p class="small" id="syncUserText"></p>
-          <div class="btn-row">
-            <button class="btn goldbtn" id="syncNowBtn" type="button">Sync Now</button>
-            <button class="btn light" id="syncLogoutBtn" type="button">Logout</button>
-          </div>
-        </div>
-        <p class="msg" id="syncMsg" aria-live="polite"></p>
       </div>
 
       <div class="card" id="cashEntryCard">
@@ -688,6 +695,15 @@ textarea{width:100%;min-height:104px;padding:11px 12px;border:1px solid #a99f87;
       <div class="card">
         <h2>Saved days</h2>
         <p class="small">Login on Home to sync records to your account for phone and iPad. Without login, records stay only on this device. Keep a backup also.</p>
+        <h3>Open a previous day</h3>
+        <div class="date-tools">
+          <div class="date-field"><label for="historyDate">Choose date</label><input id="historyDate" type="date"></div>
+          <button class="chip-btn" id="historyTodayBtn" type="button">Today</button>
+          <button class="chip-btn" id="historyYesterdayBtn" type="button">Yesterday</button>
+        </div>
+        <div class="cash-saved" id="historyDateResult" aria-live="polite">Choose a date to see that day.</div>
+        <button class="btn goldbtn" id="historyOpenBtn" type="button" style="margin-top:12px" disabled>Open This Day's Bills</button>
+        <h3>All saved days</h3>
         <div id="history"></div>
         <p class="msg" id="backupReminder" aria-live="polite"></p>
         <h3>Recent days trend</h3>
@@ -743,6 +759,9 @@ const storageKey = 'starsCafeSalesDiaryV1';
 const payKey = 'starsCafeCreditPaymentsV1'; const oldPayKey = 'starsCafeUdharPaymentsV1';
 const peopleKey='starsCafeCreditPeopleV1';
 const cashKey='starsCafeCashCollectedV1';
+const draftKey='starsCafeSalesDraftV1';
+let draftReady=false;
+let currentView='home';
 function loadCashEntries(){ try{return JSON.parse(localStorage.getItem(cashKey)||'{}');}catch{return {};} }
 function loadPeople(){ try{return JSON.parse(localStorage.getItem(peopleKey)||'[]');}catch{return [];} }
 function savePeople(list){ localStorage.setItem(peopleKey,JSON.stringify(list)); }
@@ -767,7 +786,51 @@ function todayISO(){
 $('saleDate').value=todayISO();
 $('cashEntryDate').value=todayISO();
 $('analysisDate').value=todayISO();
+$('historyDate').value=todayISO();
 $('dateChip').textContent=new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+/* Refresh must not clear anything: the current items, date and page are
+   autosaved as a draft on this device and restored on reopen. Saved
+   days stay in History as before; the draft only protects unsaved work. */
+function persistDraft(){
+  if(!draftReady) return;
+  try{
+    localStorage.setItem(draftKey,JSON.stringify({
+      date:$('saleDate').value||todayISO(),
+      rows:rows,
+      view:currentView,
+      analysisDate:$('analysisDate').value||'',
+      analysisDateSelected:analysisDateSelected,
+      savedAt:new Date().toISOString()
+    }));
+  }catch(e){ /* storage full/blocked: saved days still work */ }
+}
+let draftTimer=null;
+function persistDraftSoon(){ clearTimeout(draftTimer); draftTimer=setTimeout(persistDraft,250); }
+document.addEventListener('input',persistDraftSoon,true);
+document.addEventListener('change',persistDraftSoon,true);
+window.addEventListener('beforeunload',persistDraft);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') persistDraft(); });
+function restoreDraft(){
+  let draft=null;
+  try{ draft=JSON.parse(localStorage.getItem(draftKey)||'null'); }catch(e){ draft=null; }
+  const saved=loadSaved();
+  if(draft && Array.isArray(draft.rows)){
+    rows=structuredClone(draft.rows);
+    if(draft.date) $('saleDate').value=draft.date;
+    if(draft.analysisDate) $('analysisDate').value=draft.analysisDate;
+    analysisDateSelected=!!draft.analysisDateSelected;
+    currentView=(draft.view==='credit-person')?'credit':(draft.view||'home');
+  } else if(saved[todayISO()] && saved[todayISO()].rows && saved[todayISO()].rows.length){
+    rows=structuredClone(saved[todayISO()].rows);
+  }
+  $('cashEntryDate').value=$('saleDate').value||todayISO();
+  loadCashEntryIntoBox();
+  const chipDate=$('saleDate').value||todayISO();
+  $('dateChip').textContent=new Date(chipDate+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+  draftReady=true;
+  if(currentView!=='home' && document.getElementById('view-'+currentView)) showView(currentView);
+  persistDraft();
+}
 $('saleDate').addEventListener('change',()=>{
   const v=$('saleDate').value;
   if(v){ $('cashEntryDate').value=v; loadCashEntryIntoBox(); $('dateChip').textContent=new Date(v+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'}); $('analysisDate').value=v; if(typeof renderAnalysis==='function') renderAnalysis(); }
@@ -775,6 +838,8 @@ $('saleDate').addEventListener('change',()=>{
 
 /* Bottom nav + quick buttons */
 function showView(name){
+  currentView=name;
+  persistDraftSoon();
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+name));
   const navName=name==='credit-person'?'credit':name;
   document.querySelectorAll('.navbtn').forEach(b=>{const on=b.dataset.view===navName;b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
@@ -979,8 +1044,13 @@ function totals(list){
 
 function analysisDateValue(){ return $('analysisDate').value || $('saleDate').value || todayISO(); }
 function rowsForDate(date){
-  if(date===$('saleDate').value) return rows;
   const saved=loadSaved();
+  if(date===$('saleDate').value){
+    const hasReal=rows.some(r=>(r.item||'').trim() && +r.amount>0);
+    if(hasReal) return rows;
+    if(saved[date] && saved[date].rows && saved[date].rows.length) return saved[date].rows;
+    return rows;
+  }
   return (saved[date] && saved[date].rows) || [];
 }
 function statusTotalsFor(list){
@@ -994,6 +1064,7 @@ function prettyDate(date){
   return new Date(date+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
 }
 function renderAnalysis(){
+  persistDraftSoon();
   const home=totals(rows);
   $('sumTotal').textContent=money(home.total);
   $('sumBills').textContent=home.bills;
@@ -1332,6 +1403,7 @@ function renderCredit(){
   });
 }
 function renderHistory(){
+  if(typeof renderHistoryDate==='function' && $('historyDate')) renderHistoryDate();
   const saved=loadSaved();
   const dates=Object.keys(saved).sort().reverse();
   const holder=$('history'); holder.textContent='';
@@ -1381,6 +1453,50 @@ function renderHistory(){
   });
 }
 
+
+function historyDateValue(){ return $('historyDate').value || todayISO(); }
+function renderHistoryDate(){
+  const date=historyDateValue();
+  const y=new Date(); y.setDate(y.getDate()-1);
+  const yISO=new Date(y.getTime()-y.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  $('historyTodayBtn').classList.toggle('active',date===todayISO());
+  $('historyTodayBtn').setAttribute('aria-pressed',date===todayISO()?'true':'false');
+  $('historyYesterdayBtn').classList.toggle('active',date===yISO);
+  $('historyYesterdayBtn').setAttribute('aria-pressed',date===yISO?'true':'false');
+  const list=rowsForDate(date);
+  const box=$('historyDateResult');
+  const openBtn=$('historyOpenBtn');
+  if(!list.length){
+    box.textContent='No record for '+prettyDate(date)+'. Scan that date and Save Day first.';
+    openBtn.disabled=true;
+    return;
+  }
+  const t=totals(list); const st=statusTotalsFor(list);
+  const cashEntered=cashEntryFor(date);
+  box.textContent=prettyDate(date)+': '+money(t.total)+' total, '+t.bills+' bills, '+t.qty+' quantity. Cash '+money(st.cash)+', Online '+money(st.online)+', Credit '+money(st.credit+st.partialDue)+(st.check?', Check '+money(st.check):'')+(cashEntered===null?'':'. Cash collected entry '+money(cashEntered))+'.';
+  openBtn.disabled=false;
+}
+function openHistoryDate(){
+  const date=historyDateValue();
+  if(date!==$('saleDate').value){
+    const saved=loadSaved();
+    if(!saved[date] || !(saved[date].rows||[]).length){ setMsg('historyMsg','No record for '+prettyDate(date)+'.',false); return; }
+    rows=structuredClone(saved[date].rows);
+    $('saleDate').value=date;
+    $('saleDate').dispatchEvent(new Event('change'));
+  }
+  renderRows(); renderAnalysis(); persistDraft();
+  showView('items');
+  setMsg('rowMsg','Bills opened for '+prettyDate(date)+'.');
+}
+$('historyDate').addEventListener('change',renderHistoryDate);
+$('historyTodayBtn').onclick=()=>{ $('historyDate').value=todayISO(); renderHistoryDate(); };
+$('historyYesterdayBtn').onclick=()=>{
+  const d=new Date(); d.setDate(d.getDate()-1);
+  $('historyDate').value=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  renderHistoryDate();
+};
+$('historyOpenBtn').onclick=openHistoryDate;
 
 function reportData(){
   const date=analysisDateValue();
@@ -2066,11 +2182,12 @@ $('backupBtn').onclick=()=>{
 };
 $('deleteAllBtn').onclick=()=>{
   if(confirm('Delete all saved data? This cannot be undone.')){
-    localStorage.removeItem(storageKey); localStorage.removeItem(payKey); localStorage.removeItem(oldPayKey); localStorage.removeItem(peopleKey); localStorage.removeItem(cashKey); localStorage.removeItem('starsCafeScanPin'); loadCashEntryIntoBox(); renderHistory(); renderAnalysis(); setMsg('historyMsg','Saved data deleted.');
+    localStorage.removeItem(storageKey); localStorage.removeItem(payKey); localStorage.removeItem(oldPayKey); localStorage.removeItem(peopleKey); localStorage.removeItem(cashKey); localStorage.removeItem(draftKey); localStorage.removeItem('starsCafeScanPin'); rows=[]; persistDraft(); loadCashEntryIntoBox(); renderRows(); renderHistory(); renderAnalysis(); setMsg('historyMsg','Saved data deleted.');
   }
 };
 
-renderRows(); renderAnalysis(); renderHistory();
+restoreDraft();
+renderRows(); renderAnalysis(); renderHistory(); updateReportVisibility();
 setTimeout(()=>{
   const sk=$('skeleton'); sk.style.opacity='0';
   setTimeout(()=>sk.remove(),320);
@@ -2084,7 +2201,7 @@ setTimeout(()=>{
    under users/{uid}/... so the published rules (only own uid) apply.
    The scan PIN is never synced. */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 import { getFirestore, collection, doc, getDocs, getDoc, writeBatch, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -2099,8 +2216,30 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
-setPersistence(auth, browserLocalPersistence).catch(()=>{});
-getRedirectResult(auth).catch(()=>{});
+/* Remember me: ON by default, so login stays saved on this device
+   (browserLocalPersistence). OFF keeps login only for this tab session.
+   Persistence is applied and awaited before every login attempt;
+   changing it mid-popup can make Google login fail with
+   auth/internal-error. */
+const rememberKey = 'starsCafeRememberMe';
+const loginEmailKey = 'starsCafeLoginEmail';
+const rememberBox = document.getElementById('rememberMe');
+const emailBox = document.getElementById('syncEmail');
+if(rememberBox) rememberBox.checked = localStorage.getItem(rememberKey) !== '0';
+if(emailBox && localStorage.getItem(loginEmailKey)) emailBox.value = localStorage.getItem(loginEmailKey);
+function rememberOn(){ return !rememberBox || rememberBox.checked; }
+async function applyPersistence(){
+  try{ localStorage.setItem(rememberKey, rememberOn() ? '1' : '0'); }catch(e){}
+  await setPersistence(auth, rememberOn() ? browserLocalPersistence : browserSessionPersistence);
+}
+const authReady = applyPersistence().catch(()=>{});
+if(rememberBox) rememberBox.addEventListener('change', ()=>{ applyPersistence().catch(()=>{}); });
+getRedirectResult(auth).then(result=>{
+  if(result && result.user) setMsg('syncMsg','Google login done. Syncing your hisaab...');
+}).catch(err=>{
+  setMsg('syncMsg', syncErrorText(err), false);
+  setSyncStatus('<b>Login not done.</b> ' + syncErrorText(err));
+});
 
 const syncKeys = new Set([storageKey, payKey, oldPayKey, peopleKey, cashKey]);
 let syncUser = null;
@@ -2123,7 +2262,9 @@ function syncErrorText(err){
   if(code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) return 'Email or password is wrong. First time? Tap Create Account.';
   if(code.includes('email-already-in-use')) return 'This email account already exists. Tap Login.';
   if(code.includes('weak-password')) return 'Password is too short. Use at least 6 characters.';
-  if(code.includes('invalid-email')) return 'Write a correct email.';
+  if(code.includes('invalid-email') || code.includes('missing-email')) return 'Write a correct email.';
+  if(code.includes('internal-error')) return 'Google login could not finish (auth/internal-error). Tap Login with Google once more. If it repeats, in Firebase check Authentication > Sign-in method: Google is ON with a support email saved, and Authentication > Settings > Authorized domains has stars-cafe-sales-tracking.vercel.app. Email login below will also work.';
+  if(code.includes('too-many-requests')) return 'Too many tries. Wait a few minutes, then login again.';
   if(code.includes('permission-denied')) return 'Firestore rules blocked sync. Publish the rules given for users/{userId}, then tap Sync Now.';
   if(code.includes('unavailable') || code.includes('network')) return 'Internet problem. Data is safe on this device; sync will work when internet is back.';
   return 'Sync problem: ' + ((err && err.message) || 'please try again.');
@@ -2307,6 +2448,9 @@ function startListeners(uid){
 function paintAuth(user){
   const loginBox = document.getElementById('syncLoginBox');
   const userBox = document.getElementById('syncUserBox');
+  const card = document.getElementById('syncCard');
+  if(card) card.classList.toggle('logged-in', !!user);
+  if(user && user.email && rememberOn()){ try{ localStorage.setItem(loginEmailKey, user.email); }catch(e){} }
   if(user){
     loginBox.classList.add('hide');
     userBox.classList.add('show');
@@ -2329,15 +2473,22 @@ onAuthStateChanged(auth, async user=>{
     firstMergeDoneFor = null;
   }
 });
+function googleProvider(){
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({prompt:'select_account'});
+  return provider;
+}
 document.getElementById('googleLoginBtn').onclick = async ()=>{
   setMsg('syncMsg','Opening Google login...');
   try{
-    await signInWithPopup(auth, new GoogleAuthProvider());
+    await authReady;
+    await applyPersistence();
+    await signInWithPopup(auth, googleProvider());
   }catch(err){
     const code = (err && err.code) || '';
     if(code.includes('popup-blocked') || code.includes('popup-closed') || code.includes('cancelled-popup')){
       setMsg('syncMsg','Popup blocked. Opening Google login on this page...', false);
-      try{ await signInWithRedirect(auth, new GoogleAuthProvider()); return; }catch(e){}
+      try{ await signInWithRedirect(auth, googleProvider()); return; }catch(e){}
     }
     setMsg('syncMsg', syncErrorText(err), false);
     setSyncStatus('<b>Login not done.</b> ' + syncErrorText(err));
@@ -2349,19 +2500,44 @@ function emailPassword(){
     password: document.getElementById('syncPassword').value
   };
 }
+function rememberEmail(email){
+  try{
+    if(rememberOn()) localStorage.setItem(loginEmailKey, email);
+    else localStorage.removeItem(loginEmailKey);
+  }catch(e){}
+}
 document.getElementById('emailLoginBtn').onclick = async ()=>{
   const {email,password} = emailPassword();
   if(!email || !password){ setMsg('syncMsg','Write email and password first.', false); return; }
   setMsg('syncMsg','Logging in...');
-  try{ await signInWithEmailAndPassword(auth, email, password); }
-  catch(err){ setMsg('syncMsg', syncErrorText(err), false); }
+  try{
+    await authReady;
+    await applyPersistence();
+    rememberEmail(email);
+    await signInWithEmailAndPassword(auth, email, password);
+  }
+  catch(err){ setMsg('syncMsg', syncErrorText(err), false); setSyncStatus('<b>Login not done.</b> ' + syncErrorText(err)); }
 };
 document.getElementById('emailSignupBtn').onclick = async ()=>{
   const {email,password} = emailPassword();
   if(!email || !password){ setMsg('syncMsg','Write email and password first.', false); return; }
   setMsg('syncMsg','Creating account...');
-  try{ await createUserWithEmailAndPassword(auth, email, password); }
-  catch(err){ setMsg('syncMsg', syncErrorText(err), false); }
+  try{
+    await authReady;
+    await applyPersistence();
+    rememberEmail(email);
+    await createUserWithEmailAndPassword(auth, email, password);
+  }
+  catch(err){ setMsg('syncMsg', syncErrorText(err), false); setSyncStatus('<b>Login not done.</b> ' + syncErrorText(err)); }
+};
+document.getElementById('forgotPasswordBtn').onclick = async ()=>{
+  const {email} = emailPassword();
+  if(!email){ setMsg('syncMsg','Write your email above first, then tap Forgot Password.', false); return; }
+  setMsg('syncMsg','Sending password reset email...');
+  try{
+    await sendPasswordResetEmail(auth, email);
+    setMsg('syncMsg','Password reset email sent to ' + email + '. Open it, set a new password, then come back and Login.');
+  }catch(err){ setMsg('syncMsg', syncErrorText(err), false); }
 };
 document.getElementById('syncNowBtn').onclick = ()=>fullSync('manual');
 document.getElementById('syncLogoutBtn').onclick = async ()=>{

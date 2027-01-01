@@ -98,3 +98,10 @@ Pattern from the owner's confirmed shortcuts: flavour initial(s) + category word
 - Authentication authorized domains must include `stars-cafe-sales-tracking.vercel.app`.
 - First login merges device data with account data (newer saved day wins per date; payments and people are combined), then uploads. After that, every Save Day / payment / cash entry syncs automatically, and changes from the other device appear live.
 - The scan PIN is never synced. Unsaved item edits sync only after Save Day.
+
+## Login first, remember me, history date and refresh fix
+
+- Login & Sync is now the first card on Home. Google login and email + password login both work there, with Create Account and Forgot Password (reset email) options.
+- Remember me is ON by default: login stays saved on that device and the email is prefilled next time. Turning it off keeps login only for that tab session. Persistence is applied before every login attempt, and the site CSP/referrer headers allow the Google/Firebase login frames and endpoints, which fixes the `auth/internal-error` popup failure. If Google still fails, the message tells exactly what to check in Firebase (Google ON with support email, authorized domain) and email login still works.
+- History has an "Open a previous day" date picker with Today / Yesterday buttons and a custom date. It shows that date's total, bills, quantity and Cash/Online/Credit, and Open This Day's Bills loads those bills into Items.
+- Refresh no longer clears the page: current items, sales date, analysis date and open page autosave as a draft on the device and are restored on reopen, even before Save Day. Saved days remain in History; Delete Data also clears the draft.
