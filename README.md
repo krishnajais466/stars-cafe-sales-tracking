@@ -61,3 +61,9 @@ Pattern from the owner's confirmed shortcuts: flavour initial(s) + category word
 - Pages scan strictly in the serial they were added (Page 1 first, then Page 2, and so on), one page at a time.
 - Items arrange in that same serial: all Page 1 bills first, then Page 2 bills, with bill numbers continuing across pages. Each order box shows its page, for example "Bill 3 · Page 2".
 - The PDF hisaab lists bills in the same serial order. Nothing is re-sorted.
+
+## Gallery photo reading (HEIC / permission)
+
+- Chosen diary photos are copied into memory immediately, while gallery permission is fresh, so scan cannot fail later with "file could not be read / permission" errors.
+- The real photo format is detected from the file bytes, so HEIC/HEIF gallery photos with a wrong or empty type are recognised.
+- HEIC/HEIF photos are sent to the scan service as original bytes (the browser often cannot decode them; Gemini reads them directly). Their preview shows a "Diary photo added" placeholder instead of a broken image.

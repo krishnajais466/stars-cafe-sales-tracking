@@ -441,8 +441,10 @@ export default async function handler(req, res) {
   if (!image || typeof image !== 'string' || image.length > 6_000_000 || !/^[A-Za-z0-9+/=\s]+$/.test(image)) {
     return res.status(400).json({ error: 'Photo is missing or too large.' });
   }
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(mimeType)) {
-    return res.status(400).json({ error: 'Only JPG, PNG or WebP photos are allowed.' });
+  // HEIC/HEIF included: phone galleries save these and the browser
+  // often cannot decode them, but Gemini reads them directly.
+  if (!['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'].includes(mimeType)) {
+    return res.status(400).json({ error: 'Only JPG, PNG, WebP or HEIC photos are allowed.' });
   }
 
   // gemini-2.5-flash is retired for new keys (Google returns 404).

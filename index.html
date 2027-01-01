@@ -402,8 +402,8 @@ main{padding:18px 16px 104px}
             Choose from Gallery
           </label>
         </div>
-        <input id="cameraInput" type="file" accept="image/*" capture="environment" disabled>
-        <input id="galleryInput" type="file" accept="image/*" multiple disabled>
+        <input id="cameraInput" type="file" accept="image/*,.heic,.heif" capture="environment" disabled>
+        <input id="galleryInput" type="file" accept="image/*,.heic,.heif" multiple disabled>
         <p class="small" id="photoHelp">Tick the permission box above first. You can choose many diary pages from the gallery.</p>
         <div id="previewBox">
           <div class="preview-main">
@@ -1248,6 +1248,12 @@ $('scanConsent').onchange=e=>{
   $('scanBtn').disabled=!(e.target.checked && selectedPhotos.length);
   $('photoHelp').textContent=e.target.checked?'Take a photo, or choose many diary pages from the gallery. After adding, use Add More Pages for the next page.':'Tick the permission box above first.';
 };
+// HEIC/HEIF photos cannot preview on some phones, but scan can still
+// read them. Show this placeholder instead of a broken-image icon.
+const PREVIEW_PLACEHOLDER='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="420"><rect width="600" height="420" fill="#f3ead2"/><text x="300" y="200" font-family="sans-serif" font-size="30" fill="#14532d" text-anchor="middle">Diary photo added</text><text x="300" y="245" font-family="sans-serif" font-size="22" fill="#5b4a1f" text-anchor="middle">Preview not available for this photo format.</text><text x="300" y="280" font-family="sans-serif" font-size="22" fill="#5b4a1f" text-anchor="middle">Scan will still read it.</text></svg>');
+function previewFallback(img){
+  img.onerror=()=>{img.onerror=null; img.src=PREVIEW_PLACEHOLDER;};
+}
 function renderPhotoPreview(){
   previewUrls.forEach(u=>URL.revokeObjectURL(u));
   previewUrls=selectedPhotos.map(f=>URL.createObjectURL(f));
@@ -1261,6 +1267,7 @@ function renderPhotoPreview(){
   box.style.display='block';
   $('addPagesBox').classList.add('show');
   const img=$('photoPreview');
+  previewFallback(img);
   img.src=previewUrls[previewIndex];
   img.alt='Diary page '+(previewIndex+1)+' preview';
   $('previewCount').textContent='Page '+(previewIndex+1)+' of '+selectedPhotos.length;
@@ -1273,7 +1280,7 @@ function renderPhotoPreview(){
     if(i===previewIndex) fig.className='active';
     fig.setAttribute('role','button'); fig.setAttribute('tabindex','0');
     fig.setAttribute('aria-label','Show diary page '+(i+1));
-    const im=document.createElement('img'); im.src=previewUrls[i]; im.alt='Diary page '+(i+1)+' preview';
+    const im=document.createElement('img'); previewFallback(im); im.src=previewUrls[i]; im.alt='Diary page '+(i+1)+' preview';
     const cap=document.createElement('figcaption'); cap.textContent='Page '+(i+1);
     const cross=document.createElement('button'); cross.type='button'; cross.className='page-cross'; cross.innerHTML='&times;';
     cross.setAttribute('aria-label','Remove diary page '+(i+1));
@@ -1286,21 +1293,67 @@ function renderPhotoPreview(){
   $('scanBtn').disabled=!$('scanConsent').checked;
   $('scanBtn').textContent=selectedPhotos.length>1 ? 'Scan '+selectedPhotos.length+' Diary Pages' : 'Scan Diary Photo';
 }
-function onPhotoChosen(e){
-  const incoming=[...e.target.files].filter(f=>f.type.startsWith('image/')||/\.(jpe?g|png|webp|heic|heif|bmp|gif)$/i.test(f.name||''));
-  e.target.value='';
-  if(!incoming.length){setMsg('scanMsg','That is not a photo. Choose a diary photo.',false);return;}
-  const tooBig=incoming.find(f=>f.size>12*1024*1024);
-  if(tooBig){setMsg('scanMsg','One photo is too large. Use photos under 12 MB.',false);return;}
-  const before=appendNextPhoto?selectedPhotos.length:0;
-  let files=appendNextPhoto?selectedPhotos.concat(incoming):incoming;
-  appendNextPhoto=false;
+// Gallery pickers sometimes give a wrong or empty type (HEIC photos
+// especially). Read the real format from the file's first bytes.
+function sniffMime(bytes,name,type){
+  const b=bytes;
+  if(b.length>3&&b[0]===0xff&&b[1]===0xd8&&b[2]===0xff) return 'image/jpeg';
+  if(b.length>=4&&b[0]===0x89&&b[1]===0x50&&b[2]===0x4e&&b[3]===0x47) return 'image/png';
+  if(b.length>=12&&String.fromCharCode(b[0],b[1],b[2],b[3])==='RIFF'&&String.fromCharCode(b[8],b[9],b[10],b[11])==='WEBP') return 'image/webp';
+  if(b.length>=12&&String.fromCharCode(b[4],b[5],b[6],b[7])==='ftyp'){
+    const brand=String.fromCharCode(b[8],b[9],b[10],b[11]).toLowerCase();
+    if(['heic','heix','hevc','heim','heis','hevm','hevs'].includes(brand)) return 'image/heic';
+    if(['mif1','mif2','msf1','heif','avif'].includes(brand)) return 'image/heif';
+  }
+  const ext=(String(name||'').match(/\.(jpe?g|png|webp|heic|heif)$/i)||[])[1];
+  if(ext) return 'image/'+(ext.toLowerCase()==='jpg'?'jpeg':ext.toLowerCase());
+  return type||'';
+}
+async function readFileBytes(file){
+  try{ return new Uint8Array(await file.arrayBuffer()); }
+  catch(e){
+    // One retry: Android gallery permission can fail on the first read.
+    await new Promise(r=>setTimeout(r,300));
+    return new Uint8Array(await file.arrayBuffer());
+  }
+}
+// Copy the photo bytes into memory the moment it is chosen, while the
+// gallery permission is fresh. Keeping only the picker's file reference
+// made scan fail later with "file could not be read / permission" and
+// "photo format cannot be read" on clear gallery photos.
+async function copyChosenPhoto(file){
+  const bytes=await readFileBytes(file);
+  const mime=sniffMime(bytes,file.name,file.type)||'image/jpeg';
+  return new File([bytes],file.name||'diary-photo',{type:mime});
+}
+async function onPhotoChosen(e){
+  const input=e.target;
+  const picked=[...input.files].filter(f=>f.type.startsWith('image/')||/\.(jpe?g|png|webp|heic|heif|bmp|gif)$/i.test(f.name||''));
+  const append=appendNextPhoto; appendNextPhoto=false;
+  if(!picked.length){input.value=''; setMsg('scanMsg','That is not a photo. Choose a diary photo.',false);return;}
+  const tooBig=picked.find(f=>f.size>12*1024*1024);
+  if(tooBig){input.value=''; setMsg('scanMsg','One photo is too large. Use photos under 12 MB.',false);return;}
+  setMsg('scanMsg','Adding '+picked.length+' diary page(s)...');
+  const incoming=[]; const failed=[];
+  for(const f of picked){
+    try{ incoming.push(await copyChosenPhoto(f)); }
+    catch(err){ failed.push(f.name||'photo'); }
+  }
+  // Clear the picker only after copying, so choosing the same photo
+  // again still works and no permission reference is needed later.
+  input.value='';
+  if(!incoming.length){
+    setMsg('scanMsg','The phone did not allow reading that photo. Choose it again from the gallery, or use Take Photo.',false);
+    return;
+  }
+  const before=append?selectedPhotos.length:0;
+  let files=append?selectedPhotos.concat(incoming):incoming;
   let trimmed=false;
   if(files.length>10){files=files.slice(0,10); trimmed=true;}
   selectedPhotos=files;
   previewIndex=before?Math.min(before,selectedPhotos.length-1):0;
   renderPhotoPreview();
-  setMsg('scanMsg',selectedPhotos.length+(selectedPhotos.length===1?' diary page':' diary pages')+' ready. Use the left and right arrows to check pages, Add More Pages for another page, then tap Scan.'+(trimmed?' Only the first 10 pages are kept.':''));
+  setMsg('scanMsg',selectedPhotos.length+(selectedPhotos.length===1?' diary page':' diary pages')+' ready. Use the left and right arrows to check pages, Add More Pages for another page, then tap Scan.'+(trimmed?' Only the first 10 pages are kept.':'')+(failed.length?' '+failed.length+' photo(s) could not be read by the phone, choose those again.':''),!failed.length);
 }
 $('cameraInput').onchange=onPhotoChosen;
 $('galleryInput').onchange=onPhotoChosen;
@@ -1330,30 +1383,49 @@ $('clearPhotoBtn').onclick=()=>{
   setMsg('scanMsg','Photos removed.');
 };
 async function photoToJpeg(file){
-  // Decode with createImageBitmap first (handles phone photo orientation
-  // and formats the plain Image tag sometimes rejects), then shrink in
-  // steps until the upload is safely under the server body limit. A
-  // 2200px quality-0.9 photo can pass that limit, which made clear
-  // photos fail with "could not be read", worst with many pages.
+  // Photos were copied into memory when chosen (copyChosenPhoto), so
+  // reading them here cannot hit a gallery permission expiry.
+  let bytes;
+  try{ bytes=await readFileBytes(file); }
+  catch(e){
+    throw new Error('The phone did not allow reading this photo. Remove this page with the cross button, choose it again from the gallery, then scan.');
+  }
+  const mime=sniffMime(bytes,file.name,file.type);
+  const original=()=>{
+    let bin=''; for(let i=0;i<bytes.length;i+=32768) bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+32768));
+    return {image:btoa(bin),mimeType:mime};
+  };
+  // HEIC/HEIF: most phone browsers cannot decode these, which showed
+  // "photo format cannot be read" for clear gallery photos. The scan
+  // service reads HEIC/HEIF directly, so send the original bytes.
+  if(mime==='image/heic'||mime==='image/heif'){
+    if(bytes.length<3_200_000) return original();
+    throw new Error('This HEIC photo is too large to send. Use Take Photo for this page, or choose a smaller JPG photo.');
+  }
+  // Decode with createImageBitmap first (handles phone photo
+  // orientation), then shrink in steps until the upload is safely
+  // under the server body limit.
+  const blob=new Blob([bytes],{type:mime||'image/jpeg'});
   let bmp=null;
-  try{ bmp=await createImageBitmap(file,{imageOrientation:'from-image'}); }catch(e){}
+  try{ bmp=await createImageBitmap(blob,{imageOrientation:'from-image'}); }catch(e){}
+  if(!bmp){
+    try{ bmp=await createImageBitmap(blob); }catch(e){}
+  }
   if(!bmp){
     bmp=await new Promise((resolve,reject)=>{
-      const url=URL.createObjectURL(file); const img=new Image();
+      const url=URL.createObjectURL(blob); const img=new Image();
       img.onload=()=>{URL.revokeObjectURL(url); resolve(img);};
       img.onerror=()=>{URL.revokeObjectURL(url); reject(new Error('decode'));};
       img.src=url;
     }).catch(()=>null);
   }
   if(!bmp){
-    // Browser cannot decode it (for example HEIC on some phones). If the
-    // file itself is JPG/PNG/WebP, send the original bytes as-is.
-    if(['image/jpeg','image/png','image/webp'].includes(file.type) && file.size<2_800_000){
-      const buf=new Uint8Array(await file.arrayBuffer());
-      let bin=''; for(let i=0;i<buf.length;i+=32768) bin+=String.fromCharCode.apply(null,buf.subarray(i,i+32768));
-      return {image:btoa(bin),mimeType:file.type};
+    // Browser still cannot decode it. JPG/PNG/WebP originals can go
+    // to the scan service as-is.
+    if(['image/jpeg','image/png','image/webp'].includes(mime) && bytes.length<3_200_000){
+      return original();
     }
-    throw new Error('This photo format cannot be read on this phone. Take the photo with the camera button, or choose a JPG photo from the gallery.');
+    throw new Error('This photo could not be opened. Remove this page with the cross button, then use Take Photo for this page.');
   }
   const w=bmp.naturalWidth||bmp.width, h=bmp.naturalHeight||bmp.height;
   const tries=[[2000,0.85],[1700,0.8],[1400,0.75],[1100,0.7]];
