@@ -83,16 +83,18 @@ Pattern from the owner's confirmed shortcuts: flavour initial(s) + category word
 - A small WhatsApp reminder is ready for every person. The message can be customised per person and saved; {name} and {amount} fill automatically with the person's name and current balance. The WhatsApp number is written inline on the page, no popup.
 - Payment received can also be added from the person's page. Credit with no name written opens the same date-wise page without a reminder.
 
-## Daily cash collected entry
+## Daily cash collected entry (separate Cash page)
 
-- Homepage below the summary has a Daily cash collected card: choose the date, write how much cash was actually collected that day, and tap Save Cash Entry.
-- The entry saves on the phone per date (localStorage) and stays there when the site is reopened. Saving again on the same date updates that date's amount.
-- The card shows the saved amount with diary cash for that date and the difference (matches / more / less), so a mismatch is visible immediately.
+- Cash has its own page in the bottom menu (Home, Items, Cash, Credit, Analysis, History). The cash entry is not on the homepage any more.
+- On the Cash page choose Today, Yesterday or any custom date, write how much cash was actually collected that day, and tap Save Cash Entry. The amount box clears after saving, and also starts clear when the date changes; the saved amount shows in the summary below.
+- The entry saves per date and syncs after login. Saving again on the same date updates that date's amount. A wrong entry can be deleted for the selected date.
+- The summary shows the saved amount with diary cash for that date and the difference (matches / more / less). A small difference up to ₹50 is noted as possibly coins kept aside.
+- Cash collected history on the same page lists every entry date-wise, newest first, with diary cash and difference. Tap a date to open it above. Selected date, month total (month of the selected date), all-entries total and days with entry are shown.
 - History rows show the cash collected entry, the PDF hisaab includes the actual cash collected line, backup download includes cash entries, and Delete Data removes them.
 
 ## Firebase login sync (phone + iPad)
 
-- Homepage has a Login & Sync card: Login with Google, or email + password (Create Account first time).
+- Login is compulsory to enter: the site starts locked and only the login card shows until Google or email + password login (Create Account first time) is done. No diary page, summary, cash, credit or history opens before login. Logout locks the diary again.
 - Same login on phone and iPad shows the same hisaab. Saved days, credit payments, credit people (with custom reminders) and daily cash entries sync to Firestore under `users/{uid}/days/{date}` and `users/{uid}/meta/...`.
 - Firestore rules must allow only the owner: `match /users/{userId}/{document=**} { allow read, write: if request.auth != null && request.auth.uid == userId; }`
 - Authentication authorized domains must include `stars-cafe-sales-tracking.vercel.app`.
@@ -101,7 +103,7 @@ Pattern from the owner's confirmed shortcuts: flavour initial(s) + category word
 
 ## Login first, remember me, history date and refresh fix
 
-- Login & Sync is now the first card on Home. Google login and email + password login both work there, with Create Account and Forgot Password (reset email) options.
+- Login is compulsory at entry (see above): Google login and email + password login both work on the login card, with Create Account, Forgot Password (reset email) and Remember me options. After login the diary opens; the login card then shows the account, Sync Now and Logout on Home.
 - Remember me is ON by default: login stays saved on that device and the email is prefilled next time. Turning it off keeps login only for that tab session. Persistence is applied before every login attempt, and the site CSP/referrer headers allow the Google/Firebase login frames and endpoints, which fixes the `auth/internal-error` popup failure. If Google still fails, the message tells exactly what to check in Firebase (Google ON with support email, authorized domain) and email login still works.
 - History has an "Open a previous day" date picker with Today / Yesterday buttons and a custom date. It shows that date's total, bills, quantity and Cash/Online/Credit, and Open This Day's Bills loads those bills into Items.
 - Refresh no longer clears the page: current items, sales date, analysis date and open page autosave as a draft on the device and are restored on reopen, even before Save Day. Saved days remain in History; Delete Data also clears the draft.
