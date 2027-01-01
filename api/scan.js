@@ -14,7 +14,7 @@ function rateLimited(ip) {
 const PROMPT = `You are reading ONE handwritten cafe sales diary page for Star's Cafe. Analyse the image in detail and return only JSON.
 
 DIARY LAYOUT (very important):
-- Each sale line has: LEFT circled/small number = QUANTITY of that item. MIDDLE = ITEM name (often short forms like C.G. Bread, W.S. Pasta, P. Pizza, P.P. Fries, A. Tea, V.T. Sa). Then an arrow, then RIGHT number = TOTAL PRICE in rupees for that whole line (not per piece). Example: circled 3, Coke, arrow 90 means qty 3, item Coke, amount 90.
+- Each sale line has: LEFT circled/small number = QUANTITY of that item. MIDDLE = ITEM name (often short forms like M Pasta, VT Sandwich, A Tea, P.P. Fries, C.G. Bread, W.S. Pasta, P. Pizza - expand them using ITEM ABBREVIATIONS below). Then an arrow, then RIGHT number = TOTAL PRICE in rupees for that whole line (not per piece). Example: circled 3, Coke, arrow 90 means qty 3, item Coke, amount 90.
 - If a line has no left number, quantity is 1.
 - Horizontal ruled lines separate BILLS/GROUPS. Lines between two separators belong to one bill group. Number groups 1,2,3... top to bottom.
 - The FAR RIGHT column, beside a group, holds the payment/person note for the WHOLE group. Apply it to every line in that group.
@@ -28,8 +28,21 @@ PAYMENT RULES (owner's exact system):
 - Any other unclear word (for example "Bike") = status "check", keep the word in note. Do not guess its meaning.
 - No right-side note at all = status "check".
 
+ITEM ABBREVIATIONS (owner's exact short forms - ALWAYS expand these to the full name):
+- M = Masala. Example: "M Pasta" = "Masala Pasta", "M Maggie" = "Masala Maggie".
+- VT or V.T. = Veg Toast. Example: "VT Sandwich" = "Veg Toast Sandwich".
+- A = Adrak. Example: "A Tea" = "Adrak Tea".
+- PP or P.P. = Peri Peri. Example: "PP Fries" = "Peri Peri Fries", "PP Nachos" = "Peri Peri Nachos".
+- C = Coffee, Cold or Cheese, decided by the item after it: "C Coffee" = "Cold Coffee" (C = Cold); "C Pasta" = "Cheese Pasta", "C Fries" = "Cheese Fries", "C Maggie" = "Cheese Maggie", "C Pizza" = "Cheese Pizza", "C Burger" = "Cheese Burger", "C Nachos" = "Cheese Nachos", "C.G. Bread" = "Cheese Garlic Bread" (C = Cheese). A lone "C" with no item after it usually means Coffee, but if you are not sure keep "C" and put "C can mean Coffee, Cold or Cheese, check" in note.
+- L = Lemon. Example: "L Tea" = "Lemon Tea", "L Mojito" = "Lemon Mojito".
+- V = Veg. Example: "V Burger" = "Veg Burger", "V Pizza" = "Veg Pizza". (VT above is Veg Toast, check VT first.)
+- D = Diet Coke when it is a drink: "D" alone or "D Coke" = "Diet Coke". Do not change food names that start with D, for example "D Cheese Burger" stays as written.
+- B = Black. Example: "B Tea" = "Black Tea", "B Coffee" = "Black Coffee".
+- "Milk" alone = "Amul Kadai Milk".
+- Already-full names stay full: "Masala Pasta", "Cold Coffee", "Cheese Pasta", "Diet Coke" and similar must not be expanded again.
+
 READING RULES:
-- Keep item names EXACTLY as written, including short forms and dots. Never expand or invent a full name. If a word is unclear, write your best reading plus " (check)" and set status "check" unless payment is clear, then keep payment status and put "name unclear" in note.
+- Expand the abbreviations above to full item names. Any OTHER short form not in that list stays EXACTLY as written, including dots; never invent a full name for it. If a word is unclear, write your best reading plus " (check)" and set status "check" unless payment is clear, then keep payment status and put "name unclear" in note.
 - Price may be an addition like "110+15": amount must be the SUM (125) and note must keep "110 + 15".
 - Amount is a plain number, no rupee sign, no commas.
 - Do not invent lines. Do not skip a readable line. If quantity or price is truly unreadable, use qty 1 or amount 0 and explain in note, status "check".
@@ -39,6 +52,42 @@ READING RULES:
 - warnings = short list of anything unclear in the photo. Empty list if all clear.
 
 Return rows in diary order, top to bottom.`;
+
+// Owner's diary abbreviations, expanded server-side too so a short form
+// from the model still records under the full name. Unknown short forms
+// (W.S. Pasta, P. Pizza) stay exactly as written - never invented.
+function expandItem(raw) {
+  let item = String(raw || '').trim().replace(/\s+/g, ' ');
+  let suffix = '';
+  const checkMatch = item.match(/\s*\(check\)$/i);
+  if (checkMatch) { suffix = ' (check)'; item = item.slice(0, checkMatch.index).trim(); }
+  // Dotted initials for known abbreviations only: V.T. -> VT, P.P. -> PP,
+  // C.G. -> CG, A. Tea -> A Tea. Other dotted forms stay untouched.
+  item = item.replace(/^v\.t\.\s*/i, 'VT ').replace(/^p\.p\.\s*/i, 'PP ')
+    .replace(/^c\.g\.\s*/i, 'CG ').replace(/^([almvbcd])\.\s+/i, '$1 ');
+  const title = s => s.replace(/\b[a-z]/g, c => c.toUpperCase());
+  const done = name => ({ item: name + suffix, ambiguous: '' });
+  let m;
+  if (/^milk$/i.test(item)) return done('Amul Kadai Milk');
+  if (/^d(\s+coke)?$/i.test(item)) return done('Diet Coke');
+  if ((m = item.match(/^vt\s+(.+)$/i))) return done('Veg Toast ' + title(m[1]));
+  if ((m = item.match(/^pp\s+(.+)$/i))) return done('Peri Peri ' + title(m[1]));
+  if ((m = item.match(/^cg\s+(.+)$/i))) return done('Cheese Garlic ' + title(m[1]));
+  if (/^a\s+tea$/i.test(item)) return done('Adrak Tea');
+  if ((m = item.match(/^l\s+(.+)$/i))) return done('Lemon ' + title(m[1]));
+  if ((m = item.match(/^m\s+(.+)$/i))) return done('Masala ' + title(m[1]));
+  if ((m = item.match(/^v\s+(.+)$/i))) return done('Veg ' + title(m[1]));
+  if ((m = item.match(/^b\s+(.+)$/i))) return done('Black ' + title(m[1]));
+  // C = Cold before Coffee, Cheese before food. Anything else is unclear.
+  if ((m = item.match(/^c\s+(coffee.*)$/i))) return done('Cold ' + title(m[1]));
+  if ((m = item.match(/^c\s+(pasta|fries|maggi|maggie|nachos|pizza|burger|sandwich|bread|garlic bread)$/i))) {
+    return done('Cheese ' + title(m[1]));
+  }
+  if (/^c$/i.test(item) || /^c\s+/i.test(item)) {
+    return { item: item + suffix, ambiguous: 'C can mean Coffee, Cold or Cheese, check' };
+  }
+  return { item: item + suffix, ambiguous: '' };
+}
 
 function cleanRows(list) {
   if (!Array.isArray(list)) return [];
@@ -57,10 +106,14 @@ function cleanRows(list) {
     if (paymentText && !note.toLowerCase().includes(paymentText.toLowerCase())) {
       note = note ? note + ', ' + paymentText : paymentText;
     }
+    const expanded = expandItem(r.item);
+    if (expanded.ambiguous && !note.toLowerCase().includes('coffee, cold or cheese')) {
+      note = note ? note + ', ' + expanded.ambiguous : expanded.ambiguous;
+    }
     return {
       group: Math.max(1, Math.round(+r.group || i + 1)),
       qty: Math.min(99, Math.max(1, Math.round(+r.qty || 1))),
-      item: String(r.item || '').trim().slice(0, 80) || 'Check item name',
+      item: expanded.item.slice(0, 80) || 'Check item name',
       amount: Math.max(0, Math.round(+r.amount || 0)),
       status,
       person,
