@@ -31,6 +31,7 @@ PAYMENT RULES (owner's exact system):
 - NO Paid/Online written = CREDIT (udhar), nothing received. status "credit", paidAmount 0. If a PERSON NAME is written (for example Sushant), person = that exact name and the credit is that person's. If no name either, person = "" and note = "No Paid written, credit. Add person name."
 - PARTIAL PAID: "Partial Paid", "Part Paid", "Half Paid", "Paid 100" where 100 is less than the group total, or similar = status "partial". paidAmount = rupees actually received for that line. If one partial amount is written for a whole group, split it across the group's lines top to bottom (earlier lines first) so the lines' paidAmount adds up to the written partial amount. "Half Paid" means paidAmount is half of amount. If partial is written but no paid amount is written, paidAmount = 0 and note = "Partial paid, paid amount not written, check". paidMode = "online" if On/Online is also written, otherwise "cash" (Paid = cash). The rest (amount - paidAmount) stays due as that person's credit, so keep the person name if written.
 - If both a name and Paid/Online appear, payment word wins for status, but still keep the person name.
+- CREDIT ACCOUNT NAMES (owner's exact short forms on the payment side - these are credit accounts, NOT unclear words, never status "check"): "F" = person "Furniture Shop". "F" with a number = that furniture shop number: "F2" = person "Furniture Shop 2", "F3" = person "Furniture Shop 3" (same pattern for any number). "Office", "Head Office" and "Lakshmi Dhule Office" all mean the same account: person "Lakshmi Dhule Office". When one of these is written and no Paid/Online is written, status "credit", paidAmount 0, person = the full account name above. Keep the exact short form you saw (for example "F3" or "Head Office") in paymentText.
 - Any other unclear word (for example "Bike") = status "check", paidAmount 0, keep the word in note. Do not guess its meaning. This is the one exception to the no-Paid = credit rule.
 
 ITEM ABBREVIATIONS (owner's exact short forms - ALWAYS expand these to the full name):
@@ -96,13 +97,45 @@ function expandItem(raw) {
   return { item: item + suffix, ambiguous: '' };
 }
 
+// Owner's credit account short forms, expanded server-side too so the
+// due always records under the full account name: F = Furniture Shop,
+// F2/F3 = Furniture Shop 2/3, Office / Head Office / Lakshmi Dhule
+// Office = Lakshmi Dhule Office. Returns '' when the text is not one
+// of these accounts.
+function expandCreditAccount(raw) {
+  const text = String(raw || '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
+  let m;
+  if ((m = text.match(/^f\s*[-#]?\s*(\d+)$/i))) return 'Furniture Shop ' + m[1];
+  if (/^f$/i.test(text) || /^furniture\s*shop$/i.test(text)) return 'Furniture Shop';
+  if ((m = text.match(/^furniture\s*shop\s*[-#]?\s*(\d+)$/i))) return 'Furniture Shop ' + m[1];
+  if (/^(head\s+office|office|lakshmi\s+dhule(\s+office)?)$/i.test(text)) return 'Lakshmi Dhule Office';
+  return '';
+}
+
+// Find a credit account code inside the payment-side words, for when
+// the model left it in paymentText instead of person (for example
+// paymentText "F3" or "Head Office" with person "").
+function creditAccountIn(text) {
+  const words = String(text || '');
+  const office = words.match(/\b(head\s+office|lakshmi\s+dhule(?:\s+office)?|office)\b/i);
+  if (office) return expandCreditAccount(office[1]);
+  const shop = words.match(/\bf\s*[-#]?\s*(\d+)\b/i) || words.match(/\bfurniture\s*shop\s*[-#]?\s*(\d+)?\b/i);
+  if (shop) return shop[1] ? 'Furniture Shop ' + shop[1] : 'Furniture Shop';
+  if (/(^|[\s,])f([\s,.]|$)/i.test(words)) return 'Furniture Shop';
+  return '';
+}
+
 function cleanRows(list) {
   if (!Array.isArray(list)) return [];
   return list.slice(0, 200).map((r, i) => {
     let status = String(r.status || '').toLowerCase();
     if (!['cash', 'online', 'credit', 'check', 'partial'].includes(status)) status = 'check';
-    const person = String(r.person || '').trim().slice(0, 60);
     const paymentText = String(r.paymentText || '').trim().slice(0, 60);
+    // F / F2 / F3 / Office / Head Office record under the full credit
+    // account name, whether the model put the code in person or only
+    // in paymentText.
+    const person = (expandCreditAccount(r.person) || creditAccountIn(paymentText)
+      || String(r.person || '').trim()).slice(0, 60);
     let note = String(r.note || '').trim().slice(0, 120);
     const hint = (paymentText + ' ' + note).toLowerCase();
     const amount = Math.max(0, Math.round(+r.amount || 0));
