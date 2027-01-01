@@ -301,6 +301,28 @@ main{padding:18px 16px 104px}
 .credit-total{background:#173d2a;color:#fff;border-radius:16px;padding:16px;margin:12px 0}
 .credit-total span{display:block;color:#f3d98b;font-size:13px;font-weight:700}
 .credit-total b{display:block;font-size:30px;margin-top:3px}
+
+/* Clear order groups: one strong border per bill */
+#rows{border:0;margin-top:14px}
+.order-box{border:3px solid var(--green);border-radius:18px;margin:18px 0;box-shadow:0 5px 0 rgba(23,61,42,.18)}
+.order-box:nth-child(even){border-color:var(--gold2);box-shadow:0 5px 0 rgba(138,100,20,.18)}
+.order-head{background:var(--green);padding:12px 14px}
+.order-box:nth-child(even) .order-head{background:#6d4f0e}
+.order-head b{color:#fff;font-size:16px;letter-spacing:.01em}
+.order-total{color:#f2d98c;font-size:17px}
+.order-items{padding:4px 13px}
+.order-foot{border-top:2px dashed #cbbd91;padding:12px 13px 14px}
+
+/* Homepage Add Page: neat, equal, no squeezed text */
+.add-pages{padding:15px;border-width:2px}
+.add-pages>b{display:block;font-size:17px;line-height:1.25}
+.add-pages .small{font-size:13px}
+.add-pages .filebtn-row{grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.add-pages .btn{min-height:58px;padding:12px 8px;font-size:15px;line-height:1.25;white-space:normal;border-width:2px}
+@media(max-width:360px){
+  .add-pages .filebtn-row{grid-template-columns:1fr}
+  .add-pages .btn{min-height:52px}
+}
 </style>
 </head>
 <body>
