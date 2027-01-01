@@ -82,3 +82,10 @@ Pattern from the owner's confirmed shortcuts: flavour initial(s) + category word
 - Total credit, payments received and balance due are summarised at the top, and a sticky total balance bar stays at the bottom of the page.
 - A small WhatsApp reminder is ready for every person. The message can be customised per person and saved; {name} and {amount} fill automatically with the person's name and current balance. The WhatsApp number is written inline on the page, no popup.
 - Payment received can also be added from the person's page. Credit with no name written opens the same date-wise page without a reminder.
+
+## Daily cash collected entry
+
+- Homepage below the summary has a Daily cash collected card: choose the date, write how much cash was actually collected that day, and tap Save Cash Entry.
+- The entry saves on the phone per date (localStorage) and stays there when the site is reopened. Saving again on the same date updates that date's amount.
+- The card shows the saved amount with diary cash for that date and the difference (matches / more / less), so a mismatch is visible immediately.
+- History rows show the cash collected entry, the PDF hisaab includes the actual cash collected line, backup download includes cash entries, and Delete Data removes them.

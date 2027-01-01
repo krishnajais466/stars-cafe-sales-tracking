@@ -368,6 +368,11 @@ main{padding:18px 16px 104px}
 .person-total-bar span{font-size:14px;color:#f3d98b;font-weight:700}
 .person-total-bar b{font-size:26px;white-space:nowrap;font-variant-numeric:tabular-nums slashed-zero}
 textarea{width:100%;min-height:104px;padding:11px 12px;border:1px solid #a99f87;border-radius:12px;background:#fff;color:var(--ink);font:inherit;font-size:16px;line-height:1.45;resize:vertical}
+.cash-entry-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cash-entry-grid label{margin-top:10px}
+.cash-saved{background:var(--green-soft);border-radius:13px;padding:11px 12px;margin-top:12px;font-size:14px;line-height:1.5}
+.cash-saved b{color:var(--green)}
+@media(max-width:360px){.cash-entry-grid{grid-template-columns:1fr}}
 .reminder-preview{background:#e7f0e8;border-radius:12px;padding:11px 12px;margin-top:10px;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
 </style>
 </head>
@@ -401,6 +406,18 @@ textarea{width:100%;min-height:104px;padding:11px 12px;border:1px solid #a99f87;
         </div>
         <p class="credit-line" id="sumCredit">Credit due: ₹0</p>
         <p class="home-note" id="homeNote"></p>
+      </div>
+
+      <div class="card" id="cashEntryCard">
+        <h2>Daily cash collected</h2>
+        <p class="small">Write how much cash you actually collected on this date, then tap Save. It stays saved on this phone for that date.</p>
+        <div class="cash-entry-grid">
+          <div><label for="cashEntryDate">Date</label><input id="cashEntryDate" type="date"></div>
+          <div><label for="cashEntryAmount">Cash collected (₹)</label><input id="cashEntryAmount" type="number" min="0" step="1" inputMode="numeric" placeholder="₹ Cash amount"></div>
+        </div>
+        <button class="btn goldbtn" id="cashEntrySaveBtn" type="button" style="margin-top:12px">Save Cash Entry</button>
+        <div class="cash-saved" id="cashEntrySaved" aria-live="polite">No cash entry saved for this date yet.</div>
+        <p class="msg" id="cashEntryMsg" aria-live="polite"></p>
       </div>
 
       <div class="quick">
@@ -694,6 +711,8 @@ const money = n => '₹' + Math.round(n).toLocaleString('en-IN');
 const storageKey = 'starsCafeSalesDiaryV1';
 const payKey = 'starsCafeCreditPaymentsV1'; const oldPayKey = 'starsCafeUdharPaymentsV1';
 const peopleKey='starsCafeCreditPeopleV1';
+const cashKey='starsCafeCashCollectedV1';
+function loadCashEntries(){ try{return JSON.parse(localStorage.getItem(cashKey)||'{}');}catch{return {};} }
 function loadPeople(){ try{return JSON.parse(localStorage.getItem(peopleKey)||'[]');}catch{return [];} }
 function savePeople(list){ localStorage.setItem(peopleKey,JSON.stringify(list)); }
 function cleanPhone(v){ let d=String(v||'').replace(/\D/g,''); if(d.length===10) d='91'+d; return d; }
@@ -715,11 +734,12 @@ function todayISO(){
   return local.toISOString().slice(0,10);
 }
 $('saleDate').value=todayISO();
+$('cashEntryDate').value=todayISO();
 $('analysisDate').value=todayISO();
 $('dateChip').textContent=new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short'});
 $('saleDate').addEventListener('change',()=>{
   const v=$('saleDate').value;
-  if(v){ $('dateChip').textContent=new Date(v+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'}); $('analysisDate').value=v; if(typeof renderAnalysis==='function') renderAnalysis(); }
+  if(v){ $('cashEntryDate').value=v; loadCashEntryIntoBox(); $('dateChip').textContent=new Date(v+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'}); $('analysisDate').value=v; if(typeof renderAnalysis==='function') renderAnalysis(); }
 });
 
 /* Bottom nav + quick buttons */
@@ -737,6 +757,45 @@ document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>{
     setTimeout(()=>$('scanCard').scrollIntoView({behavior:reduceMotion?'auto':'smooth',block:'start'}),60);
   } else showView(target);
 });
+
+
+function cashEntryFor(date){ const e=loadCashEntries()[date]; return e&&isFinite(+e.amount)?+e.amount:null; }
+function renderCashEntrySummary(){
+  const box=$('cashEntrySaved'); if(!box) return;
+  const date=$('cashEntryDate').value||$('saleDate').value||todayISO();
+  const entered=cashEntryFor(date);
+  const diaryCash=statusTotalsFor(rowsForDate(date)).cash;
+  if(entered===null){
+    box.textContent='No cash entry saved for '+prettyDate(date)+' yet. Diary cash for this date: '+money(diaryCash)+'.';
+    return;
+  }
+  const diff=entered-diaryCash;
+  const diffText=diff===0?'Matches diary cash exactly.':(diff>0?money(diff)+' more than diary cash.':money(-diff)+' less than diary cash.');
+  box.innerHTML='';
+  const b=document.createElement('b'); b.textContent='Saved: '+money(entered)+' cash collected';
+  box.append(b,document.createTextNode(' on '+prettyDate(date)+'. Diary cash: '+money(diaryCash)+'. '+diffText));
+}
+function loadCashEntryIntoBox(){
+  const date=$('cashEntryDate').value||todayISO();
+  const entered=cashEntryFor(date);
+  $('cashEntryAmount').value=entered===null?'':entered;
+  renderCashEntrySummary();
+}
+$('cashEntryDate').addEventListener('change',()=>{ loadCashEntryIntoBox(); setMsg('cashEntryMsg',''); });
+$('cashEntrySaveBtn').onclick=()=>{
+  const date=$('cashEntryDate').value;
+  const raw=$('cashEntryAmount').value.trim();
+  if(!date){ setMsg('cashEntryMsg','Choose a date first.',false); return; }
+  if(raw===''||!isFinite(+raw)||+raw<0){ setMsg('cashEntryMsg','Write the cash amount first.',false); return; }
+  const amount=Math.round(+raw);
+  const entries=loadCashEntries();
+  entries[date]={amount,savedAt:new Date().toISOString()};
+  localStorage.setItem(cashKey,JSON.stringify(entries));
+  $('cashEntryAmount').value=amount;
+  renderCashEntrySummary(); renderHistory();
+  setMsg('cashEntryMsg','Saved. Cash collected on '+prettyDate(date)+': '+money(amount)+'.');
+};
+loadCashEntryIntoBox();
 
 function renderRows(){
   const q=$('searchInput').value.trim().toLowerCase();
@@ -911,6 +970,7 @@ function renderAnalysis(){
   $('sumAvg').textContent=money(home.avg);
   const homeStatus=statusTotalsFor(rows);
   $('sumCash').textContent=money(homeStatus.cash);
+  renderCashEntrySummary();
   $('sumOnline').textContent=money(homeStatus.online);
   $('sumCreditToday').textContent=money(homeStatus.credit+homeStatus.partialDue);
   const homeItems=new Map();
@@ -1252,7 +1312,7 @@ function renderHistory(){
     const row=document.createElement('div'); row.className='history-row';
     const left=document.createElement('div');
     const b=document.createElement('b'); b.textContent=date+' · '+money(t.total);
-    const small=document.createElement('div'); small.className='small'; small.textContent=t.bills+' bills, '+t.qty+' quantity';
+    const small=document.createElement('div'); small.className='small'; const cashEntered=cashEntryFor(date); small.textContent=t.bills+' bills, '+t.qty+' quantity'+(cashEntered===null?'':' · Cash collected '+money(cashEntered));
     left.append(b,small);
     const load=document.createElement('button'); load.type='button'; load.className='open-btn'; load.textContent='Open';
     load.onclick=()=>{
@@ -1313,11 +1373,12 @@ function reportLines(){
     '',
     'Total sales: '+rs(t.total),
     'Bills: '+t.bills+'   Quantity: '+t.qty+'   Average bill: '+rs(t.avg),
-    'Cash: '+rs(st.cash)+'   Online: '+rs(st.online),
+    'Cash (diary): '+rs(st.cash)+'   Online: '+rs(st.online),
     'Credit: '+rs(st.credit)+'   Partial due: '+rs(st.partialDue)+'   Check: '+rs(st.check),
     '',
     'Top items:'
   ];
+  const cashEntered=cashEntryFor(date); if(cashEntered!==null){ const cd=cashEntered-st.cash; lines.splice(6,0,'Cash collected (actual entry): '+rs(cashEntered)+(cd===0?' - matches diary cash':' - '+rs(Math.abs(cd))+(cd>0?' more than diary cash':' less than diary cash'))); }
   if(items.length) items.slice(0,10).forEach((i,x)=>lines.push((x+1)+'. '+i.name+' x'+i.qty+' - '+rs(i.amount)));
   else lines.push('No record for this date.');
   lines.push('','Order-wise hisaab:');
@@ -1445,6 +1506,10 @@ function saveDay(msgId){
   saved[date]={savedAt:new Date().toISOString(),rows:structuredClone(clean)};
   localStorage.setItem(storageKey,JSON.stringify(saved));
   rows=structuredClone(clean); 
+renderRows(); renderAnalysis(); renderHistory(); updateReportVisibility();
+  setMsg(msgId,'Saved. Total for '+date+': '+money(totals(clean).total)+'.');
+}
+
   $('creditPersonBack').onclick=()=>showView('credit');
 $('creditPersonReminder').addEventListener('input',updateReminderPreview);
 $('creditPersonSaveReminder').onclick=()=>{
@@ -1477,9 +1542,6 @@ $('creditPersonPayBtn').onclick=()=>{
   renderAnalysis(); renderCreditPerson(false);
   setMsg('creditPersonMsg','Payment of '+money(amount)+' added for '+openCreditName+'. Balance updated below.');
 };
-renderRows(); renderAnalysis(); renderHistory(); updateReportVisibility();
-  setMsg(msgId,'Saved. Total for '+date+': '+money(totals(clean).total)+'.');
-}
 
 let selectedPhotos=[];
 let previewIndex=0;
@@ -1968,12 +2030,12 @@ $('csvBtn').onclick=()=>{
 };
 $('backupBtn').onclick=()=>{
   localStorage.setItem('starsCafeLastBackupAt',String(Date.now())); renderHistory();
-  download('stars-cafe-sales-backup.json',JSON.stringify({days:loadSaved(),creditPayments:loadPayments(),creditPeople:loadPeople()},null,2),'application/json');
+  download('stars-cafe-sales-backup.json',JSON.stringify({days:loadSaved(),creditPayments:loadPayments(),creditPeople:loadPeople(),cashCollected:loadCashEntries()},null,2),'application/json');
   setMsg('historyMsg','Backup downloaded.');
 };
 $('deleteAllBtn').onclick=()=>{
   if(confirm('Delete all saved data? This cannot be undone.')){
-    localStorage.removeItem(storageKey); localStorage.removeItem(payKey); localStorage.removeItem(oldPayKey); localStorage.removeItem(peopleKey); localStorage.removeItem('starsCafeScanPin'); renderHistory(); renderAnalysis(); setMsg('historyMsg','Saved data deleted.');
+    localStorage.removeItem(storageKey); localStorage.removeItem(payKey); localStorage.removeItem(oldPayKey); localStorage.removeItem(peopleKey); localStorage.removeItem(cashKey); localStorage.removeItem('starsCafeScanPin'); loadCashEntryIntoBox(); renderHistory(); renderAnalysis(); setMsg('historyMsg','Saved data deleted.');
   }
 };
 
