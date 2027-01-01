@@ -165,8 +165,8 @@ input,select{width:100%;min-height:50px;padding:11px 12px;border:1px solid #a99f
 .foot-links a{color:var(--green2);font-weight:700}
 
 /* Bottom navigation */
-.bottomnav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;z-index:15;background:#fffdf7;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:8px 8px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -8px 22px rgba(23,61,42,.14)}
-.navbtn{border:0;background:transparent;border-radius:14px;padding:8px 2px 7px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:700;color:var(--muted);transition:all .18s ease}
+.bottomnav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;z-index:15;background:#fffdf7;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:8px 8px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -8px 22px rgba(23,61,42,.14)}
+.navbtn{border:0;background:transparent;border-radius:14px;padding:8px 1px 7px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:700;color:var(--muted);transition:all .18s ease}
 .navbtn svg{width:24px;height:24px}
 .navbtn.active{background:var(--green);color:#fff}
 .navbtn:active{transform:scale(.94)}
@@ -267,6 +267,15 @@ main{padding:18px 16px 104px}
 @media(max-width:380px){.quick-add{grid-template-columns:56px 1fr 82px}}
 .site-foot{text-align:center;padding:4px 16px 18px;font-size:13px;color:var(--muted)}
 .site-foot a{color:var(--green2);font-weight:700}
+.date-tools{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:end;margin:10px 0}
+.date-tools label{margin:0}
+.date-tools input{min-height:50px}
+.chip-btn{border:1.5px solid var(--green);background:#fff;color:var(--green);border-radius:12px;padding:0 13px;min-height:50px;font-weight:800}
+.compare-box{background:#fff8e6;border-radius:14px;padding:12px 14px;margin:10px 0;font-size:14px;line-height:1.55}
+.credit-total{background:#173d2a;color:#fff;border-radius:16px;padding:16px;margin:12px 0}
+.credit-total span{display:block;color:#f3d98b;font-size:13px;font-weight:700}
+.credit-total b{display:block;font-size:30px;margin-top:3px}
+@media(max-width:380px){.date-tools{grid-template-columns:1fr 1fr}.date-tools .date-field{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -382,6 +391,13 @@ main{padding:18px 16px 104px}
     <section class="view" id="view-analysis" aria-label="Analysis">
       <div class="card">
         <h2>Analysis</h2>
+        <p class="small">Choose any date to see that day's full hisaab.</p>
+        <div class="date-tools">
+          <div class="date-field"><label for="analysisDate">Analysis date</label><input id="analysisDate" type="date"></div>
+          <button class="chip-btn" id="analysisTodayBtn" type="button">Today</button>
+          <button class="chip-btn" id="analysisYesterdayBtn" type="button">Yesterday</button>
+        </div>
+        <p class="small" id="analysisDateLabel"></p>
         <div class="stat-grid">
           <div class="stat"><span>Total sales</span><b class="green" id="totalSales">₹0</b></div>
           <div class="stat"><span>Average bill</span><b class="gold" id="avgBill">₹0</b></div>
@@ -391,8 +407,34 @@ main{padding:18px 16px 104px}
         <div class="pills" id="statusPills"></div>
         <h3>Key point</h3>
         <p id="insight">No items yet.</p>
-        <h3>Credit accounts</h3>
-        <p class="small">People who buy on credit will show their balance due here. Tap Credit on an item, and add a payment below when money is received.</p>
+        <div class="compare-box" id="compareBox">Save more days to see comparison.</div>
+        <h3>Send this date's hisaab</h3>
+        <div class="btn-row">
+          <button class="btn goldbtn" id="pdfBtn" type="button">Download PDF</button>
+          <button class="btn" id="whatsappReportBtn" type="button">Send on WhatsApp</button>
+        </div>
+        <p class="small">On phone, Send on WhatsApp opens the share screen with the PDF. Choose WhatsApp there.</p>
+        <p class="msg" id="reportMsg" aria-live="polite"></p>
+        <h3>Accounts by person</h3>
+        <div id="personList"></div>
+        <h3>Sales by item</h3>
+        <div id="itemBars"></div>
+        <button class="btn" id="saveBtn" type="button" style="margin-top:14px">Save This Day</button>
+        <div class="btn-row">
+          <button class="btn light" id="csvBtn" type="button">CSV Download</button>
+          <button class="btn light" data-goto="items" type="button">Check Items</button>
+        </div>
+        <p class="msg" id="saveMsg" aria-live="polite"></p>
+      </div>
+    </section>
+
+
+    <!-- CREDIT -->
+    <section class="view" id="view-credit" aria-label="Credit">
+      <div class="card">
+        <h2>Credit</h2>
+        <div class="credit-total"><span>Total credit due</span><b id="creditPageTotal">₹0</b></div>
+        <p class="small">All credit hisaab is here, separate from Analysis. Balance due, WhatsApp reminder and payments received.</p>
         <h3>Add a credit person</h3>
         <p class="small">Add the name once. Then select that name on any item and tap Credit. The record will stay under that person.</p>
         <div class="credit-form">
@@ -412,16 +454,6 @@ main{padding:18px 16px 104px}
         </div>
         <div class="pay-list" id="payList"></div>
         <p class="msg" id="payMsg" aria-live="polite"></p>
-        <h3>Accounts by person</h3>
-        <div id="personList"></div>
-        <h3>Sales by item</h3>
-        <div id="itemBars"></div>
-        <button class="btn" id="saveBtn" type="button" style="margin-top:14px">Save This Day</button>
-        <div class="btn-row">
-          <button class="btn light" id="csvBtn" type="button">CSV Download</button>
-          <button class="btn light" data-goto="items" type="button">Check Items</button>
-        </div>
-        <p class="msg" id="saveMsg" aria-live="polite"></p>
       </div>
     </section>
 
@@ -431,6 +463,7 @@ main{padding:18px 16px 104px}
         <h2>Saved days</h2>
         <p class="small">Records stay only on this phone. Clearing browser data can delete them, so keep a backup.</p>
         <div id="history"></div>
+        <p class="msg" id="backupReminder" aria-live="polite"></p>
         <h3>Recent days trend</h3>
         <div id="trend"></div>
         <div class="btn-row">
@@ -459,6 +492,10 @@ main{padding:18px 16px 104px}
     <button class="navbtn" type="button" data-view="items">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>
       Items
+    </button>
+    <button class="navbtn" type="button" data-view="credit">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
+      Credit
     </button>
     <button class="navbtn" type="button" data-view="analysis">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>
@@ -515,10 +552,11 @@ function todayISO(){
   return local.toISOString().slice(0,10);
 }
 $('saleDate').value=todayISO();
+$('analysisDate').value=todayISO();
 $('dateChip').textContent=new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short'});
 $('saleDate').addEventListener('change',()=>{
   const v=$('saleDate').value;
-  if(v) $('dateChip').textContent=new Date(v+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+  if(v){ $('dateChip').textContent=new Date(v+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'}); $('analysisDate').value=v; if(typeof renderAnalysis==='function') renderAnalysis(); }
 });
 
 /* Bottom nav + quick buttons */
@@ -681,28 +719,73 @@ function totals(list){
   return {total,qty,bills:groups.size,avg:groups.size?total/groups.size:0};
 }
 
+function analysisDateValue(){ return $('analysisDate').value || $('saleDate').value || todayISO(); }
+function rowsForDate(date){
+  if(date===$('saleDate').value) return rows;
+  const saved=loadSaved();
+  return (saved[date] && saved[date].rows) || [];
+}
+function statusTotalsFor(list){
+  const st={cash:0,online:0,credit:0,check:0,partialDue:0};
+  list.forEach(r=>{const s=normStatus(r.status);
+    if(s==='partial'){ st.partialDue+=dueOf(r); st[r.paidMode==='online'?'online':'cash']+=Math.min(+r.amount||0,+r.paidAmount||0); }
+    else st[s]=(st[s]||0)+(+r.amount||0);});
+  return st;
+}
+function prettyDate(date){
+  return new Date(date+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+}
 function renderAnalysis(){
-  const t=totals(rows);
-  $('sumTotal').textContent=money(t.total);
-  $('sumBills').textContent=t.bills;
-  $('sumQty').textContent=t.qty;
-  $('sumAvg').textContent=money(t.avg);
+  const home=totals(rows);
+  $('sumTotal').textContent=money(home.total);
+  $('sumBills').textContent=home.bills;
+  $('sumQty').textContent=home.qty;
+  $('sumAvg').textContent=money(home.avg);
+  const aDate=analysisDateValue();
+  const aRows=rowsForDate(aDate);
+  const t=totals(aRows);
+  $('analysisDateLabel').textContent=aRows.length
+    ? 'Showing hisaab for '+prettyDate(aDate)+(aDate===$('saleDate').value?' (current items, save the day to keep it)':' (saved day)')
+    : 'No saved record for '+prettyDate(aDate)+'. Scan that date and Save Day first.';
   $('totalSales').textContent=money(t.total);
   $('billCount').textContent=t.bills;
   $('qtyCount').textContent=t.qty;
   $('avgBill').textContent=money(t.avg);
 
-  const statusTotals={cash:0,online:0,credit:0,check:0,partialDue:0};
-  rows.forEach(r=>{const st=normStatus(r.status);
-    if(st==='partial'){ statusTotals.partialDue+=dueOf(r); statusTotals[r.paidMode==='online'?'online':'cash']+=Math.min(+r.amount||0,+r.paidAmount||0); }
-    else statusTotals[st]=(statusTotals[st]||0)+(+r.amount||0);});
+  const statusTotals=statusTotalsFor(aRows);
   const pills=$('statusPills'); pills.textContent='';
   [['Cash',statusTotals.cash],['Online',statusTotals.online],['Credit',statusTotals.credit],['Partial due',statusTotals.partialDue],['Check',statusTotals.check]].forEach(([label,value])=>{
     const pill=document.createElement('span'); pill.className='pill'; pill.textContent=label+': '+money(value); pills.append(pill);
   });
 
+  // Comparison with previous calendar day + last 7 saved days summary.
+  const saved=loadSaved();
+  const prevDate=new Date(aDate+'T00:00:00'); prevDate.setDate(prevDate.getDate()-1);
+  const prevISO=new Date(prevDate.getTime()-prevDate.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  const prevRows=rowsForDate(prevISO);
+  const dayMap={...saved};
+  if(rows.length) dayMap[$('saleDate').value]={rows};
+  const last7=Object.keys(dayMap).filter(d=>d<=aDate).sort().reverse().slice(0,7)
+    .map(d=>({date:d,total:totals(dayMap[d].rows||[]).total})).filter(x=>x.total>0);
+  let compare='';
+  if(prevRows.length){
+    const prevTotal=totals(prevRows).total;
+    const diff=t.total-prevTotal;
+    const pct=prevTotal?Math.round(diff/prevTotal*100):0;
+    compare='Previous day ('+prettyDate(prevISO)+'): '+money(prevTotal)+'. '+(diff>=0?'Today is '+money(diff)+' more':'Today is '+money(-diff)+' less')+(prevTotal?' ('+(pct>=0?'+':'')+pct+'%).':'.');
+  } else {
+    compare='No record for previous day ('+prettyDate(prevISO)+'), so comparison is not available.';
+  }
+  if(last7.length){
+    const sum7=last7.reduce((x,y)=>x+y.total,0);
+    const best=[...last7].sort((a,b)=>b.total-a.total)[0];
+    compare+=' Last '+last7.length+' saved day'+(last7.length===1?'':'s')+': '+money(sum7)+' total, average '+money(sum7/last7.length)+'/day. Best day: '+prettyDate(best.date)+' at '+money(best.total)+'.';
+  }
+  if(statusTotals.check>0) compare+=' Warning: '+money(statusTotals.check)+' is still in Check. Fix it before closing the day.';
+  $('compareBox').textContent=compare;
+
   const byPerson=new Map();
-  rows.forEach(r=>{
+  aRows.forEach(r=>{
     const name=(r.person||'').trim()||'No name written';
     const old=byPerson.get(name)||{name,total:0,cash:0,online:0,credit:0,check:0,partialDue:0,bills:new Set()};
     old.total+=+r.amount||0; const st=normStatus(r.status); if(st==='partial'){ old.partialDue+=dueOf(r); old[r.paidMode==='online'?'online':'cash']+=Math.min(+r.amount||0,+r.paidAmount||0); } else old[st]=(old[st]||0)+(+r.amount||0); old.bills.add(r.group);
@@ -720,9 +803,10 @@ function renderAnalysis(){
     card.append(left,amt); plist.append(card);
   });
 
-  renderCredit(byPerson);
+  if(!byPerson.size){ const p=document.createElement('p'); p.className='small'; p.textContent='No person record for this date.'; plist.append(p); }
+  renderCredit();
   const byItem=new Map();
-  rows.forEach(r=>{
+  aRows.forEach(r=>{
     const name=(r.item||'Check the name').trim()||'Check the name';
     const old=byItem.get(name)||{name,amount:0,qty:0};
     old.amount+=+r.amount||0; old.qty+=+r.qty||0; byItem.set(name,old);
@@ -731,7 +815,7 @@ function renderAnalysis(){
   const bars=$('itemBars'); bars.textContent='';
   if(!items.length){
     const p=document.createElement('p'); p.className='small'; p.textContent='No items yet.'; bars.append(p);
-    $('insight').textContent='No items yet.';
+    $('insight').textContent=aRows.length?'No items yet.':'No record for this date yet.';
     return;
   }
   const max=Math.max(...items.map(i=>i.amount),1);
@@ -778,11 +862,12 @@ function unnamedDue(){
     (saved[date].rows||[]).forEach(r=>{ if(!(r.person||'').trim()) due+=dueOf(r); }); });
   return due;
 }
-function renderCredit(byPerson){
+function renderCredit(){
   const list=creditByPerson();
   const noNameDue=unnamedDue();
   const totalDue=list.reduce((s,u)=>s+Math.max(0,u.balance),0)+noNameDue;
   $('sumCredit').textContent='Credit due: '+money(totalDue);
+  const cpt=$('creditPageTotal'); if(cpt) cpt.textContent=money(totalDue);
   const holder=$('creditList'); holder.textContent='';
   if(!list.length && !noNameDue){
     const p=document.createElement('p'); p.className='small';
@@ -838,7 +923,7 @@ function renderCredit(byPerson){
   const dl=$('personNames'); dl.textContent='';
   const names=new Set();
   loadPeople().forEach(person=>names.add(person.name));
-  if(byPerson) byPerson.forEach((v,k)=>{ if(k!=='No name written') names.add(k); });
+  rows.forEach(r=>{ const n=(r.person||'').trim(); if(n) names.add(n); });
   list.forEach(u=>names.add(u.name));
   names.forEach(n=>{ const o=document.createElement('option'); o.value=n; dl.append(o); });
   const pays=loadPayments().slice().reverse();
@@ -882,6 +967,15 @@ function renderHistory(){
     row.append(left,load); holder.append(row);
   });
 
+  const lastBackup=+localStorage.getItem('starsCafeLastBackupAt')||0;
+  const br=$('backupReminder');
+  if(br){
+    if(!dates.length) br.textContent='';
+    else if(!lastBackup) br.textContent='Suggestion: download a backup now. Records are only on this phone.';
+    else if(Date.now()-lastBackup>7*24*60*60*1000) br.textContent='Suggestion: last backup is more than 7 days old. Download a fresh backup.';
+    else br.textContent='Backup is recent. Good.';
+    br.className='msg '+(lastBackup&&Date.now()-lastBackup<=7*24*60*60*1000?'ok':'err');
+  }
   const trend=$('trend'); trend.textContent='';
   const last=dates.slice(0,7).reverse();
   if(!last.length){
@@ -898,6 +992,132 @@ function renderHistory(){
     row.append(name,track,amt); trend.append(row);
   });
 }
+
+
+function reportData(){
+  const date=analysisDateValue();
+  const list=rowsForDate(date);
+  const t=totals(list);
+  const st=statusTotalsFor(list);
+  const byItem=new Map();
+  list.forEach(r=>{
+    const name=(r.item||'Check item name').trim()||'Check item name';
+    const old=byItem.get(name)||{name,amount:0,qty:0};
+    old.amount+=+r.amount||0; old.qty+=+r.qty||0; byItem.set(name,old);
+  });
+  return {date,list,t,st,items:[...byItem.values()].sort((a,b)=>b.amount-a.amount)};
+}
+function rs(n){ return 'Rs. '+Math.round(n).toLocaleString('en-IN'); }
+function reportLines(){
+  const {date,list,t,st,items}=reportData();
+  const lines=[
+    "Star's Cafe - Daily Sales Hisaab",
+    'Date: '+prettyDate(date),
+    '',
+    'Total sales: '+rs(t.total),
+    'Bills: '+t.bills+'   Quantity: '+t.qty+'   Average bill: '+rs(t.avg),
+    'Cash: '+rs(st.cash)+'   Online: '+rs(st.online),
+    'Credit: '+rs(st.credit)+'   Partial due: '+rs(st.partialDue)+'   Check: '+rs(st.check),
+    '',
+    'Top items:'
+  ];
+  if(items.length) items.slice(0,10).forEach((i,x)=>lines.push((x+1)+'. '+i.name+' x'+i.qty+' - '+rs(i.amount)));
+  else lines.push('No record for this date.');
+  lines.push('','Order-wise hisaab:');
+  const groups=new Map();
+  list.forEach(r=>{ if(!groups.has(r.group)) groups.set(r.group,[]); groups.get(r.group).push(r); });
+  [...groups.entries()].sort((a,b)=>a[0]-b[0]).forEach(([group,gr])=>{
+    const gt=gr.reduce((s,r)=>s+(+r.amount||0),0);
+    const person=(gr.find(r=>(r.person||'').trim())||{}).person||'';
+    const status=normStatus(gr[0].status);
+    lines.push('Bill '+group+' - '+rs(gt)+' - '+status+(person?' - '+person:''));
+    gr.forEach(r=>lines.push('   '+r.qty+' x '+r.item+' - '+rs(r.amount)+(dueOf(r)?' (due '+rs(dueOf(r))+')':'')));
+  });
+  lines.push('','Generated from Star\'s Cafe Sales Diary');
+  return lines;
+}
+function makePdfBlob(rawLines){
+  const lines=[];
+  rawLines.forEach(line=>{
+    let rest=String(line);
+    while(rest.length>96){ lines.push(rest.slice(0,96)); rest='   '+rest.slice(96); }
+    lines.push(rest);
+  });
+  const perPage=46;
+  const pages=[];
+  for(let i=0;i<lines.length;i+=perPage) pages.push(lines.slice(i,i+perPage));
+  if(!pages.length) pages.push(['No record.']);
+  const esc=t=>String(t).replace(/[^\x20-\x7E]/g,'').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+  const objects=[];
+  const add=body=>{ objects.push(body); return objects.length; };
+  const fontId=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  const fontBoldId=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+  const pageIds=[];
+  pages.forEach((pageLines,pi)=>{
+    let content='';
+    pageLines.forEach((line,i)=>{
+      const y=800-i*16;
+      const bold=(pi===0&&i===0);
+      content+='BT /F'+(bold?'2':'1')+' '+(bold?17:11)+' Tf 42 '+y+' Td ('+esc(line)+') Tj ET\n';
+    });
+    const streamId=add('<< /Length '+content.length+' >>\nstream\n'+content+'endstream');
+    pageIds.push(add('<< /Type /Page /Parent PAGES_ID /MediaBox [0 0 595 842] /Resources << /Font << /F1 '+fontId+' 0 R /F2 '+fontBoldId+' 0 R >> >> /Contents '+streamId+' 0 R >>'));
+  });
+  const pagesId=add('<< /Type /Pages /Kids ['+pageIds.map(id=>id+' 0 R').join(' ')+'] /Count '+pageIds.length+' >>');
+  pageIds.forEach(id=>{ objects[id-1]=objects[id-1].replace('PAGES_ID',pagesId+' 0 R'); });
+  const catalogId=add('<< /Type /Catalog /Pages '+pagesId+' 0 R >>');
+  let pdf='%PDF-1.4\n';
+  const offsets=[0];
+  objects.forEach((body,i)=>{
+    offsets.push(pdf.length);
+    pdf+=(i+1)+' 0 obj\n'+body+'\nendobj\n';
+  });
+  const xref=pdf.length;
+  pdf+='xref\n0 '+(objects.length+1)+'\n0000000000 65535 f \n';
+  for(let i=1;i<=objects.length;i++) pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';
+  pdf+='trailer\n<< /Size '+(objects.length+1)+' /Root '+catalogId+' 0 R >>\nstartxref\n'+xref+'\n%%EOF';
+  return new Blob([pdf],{type:'application/pdf'});
+}
+function reportFile(){
+  const {date}=reportData();
+  return new File([makePdfBlob(reportLines())],'stars-cafe-hisaab-'+date+'.pdf',{type:'application/pdf'});
+}
+$('analysisDate').addEventListener('change',renderAnalysis);
+$('analysisTodayBtn').onclick=()=>{ $('analysisDate').value=todayISO(); renderAnalysis(); };
+$('analysisYesterdayBtn').onclick=()=>{
+  const d=new Date(); d.setDate(d.getDate()-1);
+  $('analysisDate').value=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  renderAnalysis();
+};
+$('pdfBtn').onclick=()=>{
+  const {date,list}=reportData();
+  if(!list.length){ setMsg('reportMsg','No record for this date. PDF cannot be made.',false); return; }
+  const file=reportFile();
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(file); a.download=file.name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),500);
+  setMsg('reportMsg','PDF downloaded for '+prettyDate(date)+'.');
+};
+$('whatsappReportBtn').onclick=async()=>{
+  const {date,list,t,st}=reportData();
+  if(!list.length){ setMsg('reportMsg','No record for this date. Nothing to send.',false); return; }
+  const file=reportFile();
+  const text="Star's Cafe hisaab - "+prettyDate(date)+'\nTotal sales: '+money(t.total)+' | Bills: '+t.bills+' | Quantity: '+t.qty+'\nCash: '+money(st.cash)+' | Online: '+money(st.online)+' | Credit: '+money(st.credit)+' | Partial due: '+money(st.partialDue);
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    try{
+      await navigator.share({files:[file],title:"Star's Cafe hisaab "+date,text});
+      setMsg('reportMsg','Share screen opened. Choose WhatsApp to send the PDF.');
+      return;
+    }catch(err){
+      if(err && err.name==='AbortError'){ setMsg('reportMsg','Sending cancelled.'); return; }
+    }
+  }
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(file); a.download=file.name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),500);
+  window.open('https://wa.me/?text='+encodeURIComponent(text+'\nPDF downloaded on this phone, attach it in WhatsApp.'),'_blank','noopener');
+  setMsg('reportMsg','PDF downloaded and WhatsApp opened. Attach the PDF file there.');
+};
 
 function download(name,content,type){
   const a=document.createElement('a');
@@ -1024,7 +1244,7 @@ $('scanBtn').onclick=async()=>{
       const image=await photoToJpeg(selectedPhotos[i]);
       const res=await fetch('/api/scan',{method:'POST',headers:{'Content-Type':'application/json','x-scan-pin':pin},body:JSON.stringify({image,mimeType:'image/jpeg'})});
       const data=await res.json().catch(()=>({}));
-      if(res.status===401){localStorage.removeItem('starsCafeScanPin'); throw new Error('Wrong scan PIN. Tap scan again and write the correct PIN.');}
+      if(res.status===401){localStorage.removeItem('starsCafeScanPin'); localStorage.removeItem('starsCafeLastBackupAt'); throw new Error('Wrong scan PIN. Tap scan again and write the correct PIN.');}
       if(!res.ok) throw new Error('Page '+(i+1)+': '+(data.error||'Scan failed. Try a clear, straight photo.'));
       const scanned=cleanScanRows(data.rows);
       if(!scanned.length) throw new Error('Page '+(i+1)+': No items could be read. Take a clear, straight photo in good light.');
@@ -1120,6 +1340,7 @@ $('csvBtn').onclick=()=>{
   setMsg('saveMsg','CSV downloaded.');
 };
 $('backupBtn').onclick=()=>{
+  localStorage.setItem('starsCafeLastBackupAt',String(Date.now())); renderHistory();
   download('stars-cafe-sales-backup.json',JSON.stringify({days:loadSaved(),creditPayments:loadPayments(),creditPeople:loadPeople()},null,2),'application/json');
   setMsg('historyMsg','Backup downloaded.');
 };

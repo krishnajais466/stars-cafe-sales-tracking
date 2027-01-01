@@ -41,3 +41,10 @@ Pattern from the owner's confirmed shortcuts: flavour initial(s) + category word
 - Drinks: W Water, Cool Coolsberg, RB Redbull, Coke, TU Thumbs Up, D/DC Diet Coke, Mon Monster.
 - Single letters P/J/S/G/R/O mean different flavours per category; the category word decides (P Pizza = Paneer, P Fries = Plain, P Mojito = Peach). A single letter alone is not expanded, except D, W and Milk.
 - Category only written (just "Tea" or "Burger"): the scan matches amount/qty to menu prices and names the item only if exactly one menu item has that price; if the price is shared (Tea 25, Burger 99) it stays on Check with the options in the note.
+
+## Date analysis, PDF and Credit page
+
+- Analysis has a date picker (plus Today / Yesterday) to see any particular date's hisaab, with previous-day comparison and last 7 saved days summary.
+- Download PDF makes that date's hisaab PDF on the phone. Send on WhatsApp shares the PDF through the phone share screen (choose WhatsApp); if file sharing is not supported, the PDF downloads and WhatsApp opens with a text summary to attach it.
+- Credit is its own page in the bottom menu: total due, balance by person, WhatsApp reminder, add credit person and payments received. Analysis no longer carries the credit reminder section.
+- History suggests a fresh backup when the last backup is missing or more than 7 days old.
