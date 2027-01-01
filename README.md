@@ -110,7 +110,7 @@ Pattern from the owner's confirmed shortcuts: flavour initial(s) + category word
 
 ## Cash history recent 10 days, month-wise history and owner email allowlist
 
-- Cash page date buttons are Today, Yesterday and Day Before Yesterday, plus any custom date. Saving clears the amount box; the saved amount and diary-cash difference show below.
+- Cash page date buttons are Today, Yesterday and Select Date (any custom date). Saving clears the amount box; the saved amount and diary-cash difference show below.
 - Cash collected history below the entry first shows the recent 10 days. If there are more entries, Show More opens the whole cash collected history separated month-wise, with each month total and days count, and date-wise rows inside every month. Show Less returns to recent 10 days. Tapping any date still opens it in the entry above.
 - Only Krishna's two allowed emails can enter: `krishnajaiswal.dev@gmail.com` and `krishnajais4666@gmail.com`. Google login with any other email is rejected and logged out; email login, Create Account and Forgot Password also check the allowlist first. The diary stays locked for every other login.
 - Layout overlap fix: bottom menu, sticky Save Day / credit total bars, summary boxes, stat boxes, cash rows and month heads now shrink and wrap safely on small phones, with extra bottom space so the fixed bottom menu does not cover content.
@@ -118,3 +118,9 @@ Pattern from the owner's confirmed shortcuts: flavour initial(s) + category word
 ## iPad cash date overlap fix
 
 - The Cash page date and cash amount fields now use shrink-safe equal columns, so the iPad Safari date field stays inside its own box and does not overlap the Cash collected amount field.
+
+## Cash date selector and Analysis WhatsApp summary maker
+
+- Cash page: the Day Before Yesterday button is removed. Date buttons are now Today, Yesterday and Select Date. Select Date opens the date picker; choose any date to see that day's cash collected, diary cash and difference, and to make or update that date's entry. Saving still clears the amount box.
+- Analysis has a Summary maker for the selected date (Today, Yesterday or any custom date, as before). After a date is selected, a ready summary preview shows that day's total sales, bills, quantity, average bill, diary cash, actual cash collected entry with difference, online received, credit today with credit-by-name list, Check amount if any, and top 5 items.
+- Send Summary on WhatsApp opens WhatsApp with only that summary text ready; choose the chat and tap Send. Copy Summary copies the same text. Download PDF and Send PDF on WhatsApp remain for the full order-wise hisaab PDF.

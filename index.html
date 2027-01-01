@@ -300,6 +300,7 @@ main{padding:18px 16px 104px}
 .add-pages b{color:var(--gold2)}
 .add-pages .filebtn-row{margin-top:9px}
 .report-hidden{display:none}
+.summary-preview{background:#fff8e6;border:1px solid #e2c66d;border-radius:14px;padding:12px 14px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.55;color:var(--ink)}
 .btn[disabled]{opacity:.45}
 .credit-total{background:#173d2a;color:#fff;border-radius:16px;padding:16px;margin:12px 0}
 .credit-total span{display:block;color:#f3d98b;font-size:13px;font-weight:700}
@@ -631,15 +632,15 @@ main{padding-bottom:calc(122px + env(safe-area-inset-bottom))}
         <h2>Daily cash collected</h2>
         <p class="small">Write how much cash you actually collected on this date, then tap Save. It stays saved for that date and syncs when you are logged in.</p>
         <div class="cash-entry-grid">
-          <div><label for="cashEntryDate">Date</label><input id="cashEntryDate" type="date"></div>
+          <div><label for="cashEntryDate">Select date</label><input id="cashEntryDate" type="date" aria-label="Select date to see cash collected"></div>
           <div><label for="cashEntryAmount">Cash collected (₹)</label><input id="cashEntryAmount" type="number" min="0" step="1" inputMode="numeric" placeholder="₹ Cash amount"></div>
         </div>
         <div class="cash-date-tools">
           <button class="chip-btn" id="cashTodayBtn" type="button">Today</button>
           <button class="chip-btn" id="cashYesterdayBtn" type="button">Yesterday</button>
-          <button class="chip-btn" id="cashDayBeforeBtn" type="button">Day Before Yesterday</button>
+          <button class="chip-btn" id="cashSelectDateBtn" type="button">Select Date</button>
         </div>
-        <p class="small">Or choose any custom date above. Today, Yesterday, Day Before Yesterday and custom date all work for entry and history.</p>
+        <p class="small">Tap Today or Yesterday, or tap Select Date and choose any date to see that day's cash collected. Entry and history both follow the selected date.</p>
         <button class="btn goldbtn" id="cashEntrySaveBtn" type="button" style="margin-top:12px">Save Cash Entry</button>
         <div class="cash-saved" id="cashEntrySaved" aria-live="polite">No cash entry saved for this date yet.</div>
         <p class="msg" id="cashEntryMsg" aria-live="polite"></p>
@@ -681,14 +682,18 @@ main{padding-bottom:calc(122px + env(safe-area-inset-bottom))}
         <h3>Key point</h3>
         <p id="insight">No items yet.</p>
         <div class="compare-box" id="compareBox">Save more days to see comparison.</div>
-        <h3>Send this date's hisaab</h3>
-        <p class="small" id="reportHint">First select a date above. Then Download PDF and Send on WhatsApp options will come here.</p>
+        <h3>Summary maker: send this date's hisaab</h3>
+        <p class="small" id="reportHint">First select a date above. Then the summary, Download PDF and WhatsApp options will come here.</p>
         <div id="reportSection" class="report-hidden">
-          <div class="btn-row">
-            <button class="btn goldbtn" id="pdfBtn" type="button">Download PDF</button>
-            <button class="btn" id="whatsappReportBtn" type="button">Send on WhatsApp</button>
+          <p class="small">This summary is made for the selected date. Check it, then tap Send Summary on WhatsApp. Only the summary text will go on WhatsApp.</p>
+          <div class="summary-preview" id="summaryPreview" aria-live="polite"></div>
+          <button class="btn goldbtn" id="whatsappSummaryBtn" type="button">Send Summary on WhatsApp</button>
+          <div class="btn-row" style="margin-top:10px">
+            <button class="btn light" id="copySummaryBtn" type="button">Copy Summary</button>
+            <button class="btn light" id="pdfBtn" type="button">Download PDF</button>
           </div>
-          <p class="small">On phone, Send on WhatsApp opens the share screen with the PDF. Choose WhatsApp there.</p>
+          <button class="btn" id="whatsappReportBtn" type="button" style="margin-top:10px">Send PDF on WhatsApp</button>
+          <p class="small">Send PDF on WhatsApp opens the share screen with the PDF. Choose WhatsApp there.</p>
         </div>
         <p class="msg" id="reportMsg" aria-live="polite"></p>
         <h3>Accounts by person</h3>
@@ -991,7 +996,6 @@ function renderCashPage(){
   $('cashEntryCount').textContent=dates.length;
   $('cashTodayBtn').classList.toggle('active',selected===todayISO());
   $('cashYesterdayBtn').classList.toggle('active',selected===cashDateISO(-1));
-  const dayBeforeBtn=$('cashDayBeforeBtn'); if(dayBeforeBtn) dayBeforeBtn.classList.toggle('active',selected===cashDateISO(-2));
   const del=$('cashEntryDeleteBtn'); if(del) del.style.display=sel===null?'none':'block';
   const hint=$('cashHistoryHint');
   const moreBtn=$('cashHistoryMoreBtn');
@@ -1010,7 +1014,7 @@ function renderCashPage(){
     const row=document.createElement('button'); row.type='button';
     row.className='cash-history-row'+(date===selected?' selected':'');
     const left=document.createElement('span');
-    const b=document.createElement('b'); b.textContent=prettyDate(date)+(date===todayISO()?' (Today)':date===cashDateISO(-1)?' (Yesterday)':date===cashDateISO(-2)?' (Day Before Yesterday)':'');
+    const b=document.createElement('b'); b.textContent=prettyDate(date)+(date===todayISO()?' (Today)':date===cashDateISO(-1)?' (Yesterday)':'');
     const sub=document.createElement('span'); sub.className='small'; sub.style.display='block';
     sub.textContent='Diary cash '+money(diaryCash)+(diff===0?' · matches':diff>0?' · '+money(diff)+' more':' · '+money(-diff)+' less');
     left.append(b,sub);
@@ -1067,7 +1071,7 @@ $('cashEntrySaveBtn').onclick=()=>{
 };
 $('cashTodayBtn').onclick=()=>{ $('cashEntryDate').value=todayISO(); loadCashEntryIntoBox(); setMsg('cashEntryMsg',''); };
 $('cashYesterdayBtn').onclick=()=>{ $('cashEntryDate').value=cashDateISO(-1); loadCashEntryIntoBox(); setMsg('cashEntryMsg',''); };
-$('cashDayBeforeBtn').onclick=()=>{ $('cashEntryDate').value=cashDateISO(-2); loadCashEntryIntoBox(); setMsg('cashEntryMsg',''); };
+$('cashSelectDateBtn').onclick=()=>{ const input=$('cashEntryDate'); input.focus(); if(input.showPicker){ try{ input.showPicker(); }catch(e){} } setMsg('cashEntryMsg','Choose any date to see that day\'s cash collected.'); };
 $('cashHistoryMoreBtn').onclick=()=>{ cashHistoryExpanded=!cashHistoryExpanded; renderCashPage(); };
 $('cashEntryDeleteBtn').onclick=()=>{
   const date=$('cashEntryDate').value||todayISO();
@@ -1775,6 +1779,45 @@ function reportFile(){
   const {date}=reportData();
   return new File([makePdfBlob(reportLines())],'stars-cafe-hisaab-'+date+'.pdf',{type:'application/pdf'});
 }
+function summaryText(){
+  const {date,list,t,st,items}=reportData();
+  if(!list.length) return "Star's Cafe - Daily Summary\nDate: "+prettyDate(date)+"\n\nNo record for this date.";
+  const lines=[
+    "Star's Cafe - Daily Summary",
+    'Date: '+prettyDate(date),
+    '',
+    'Total sales: '+money(t.total),
+    'Bills: '+t.bills+' | Quantity: '+t.qty+' | Average bill: '+money(t.avg),
+    'Cash (diary): '+money(st.cash),
+  ];
+  const cashEntered=cashEntryFor(date);
+  if(cashEntered!==null){
+    const cd=cashEntered-st.cash;
+    lines.push('Cash collected (actual): '+money(cashEntered)+(cd===0?' - matches diary cash':' - '+money(Math.abs(cd))+(cd>0?' more than diary cash':' less than diary cash')));
+  }
+  lines.push('Online received: '+money(st.online));
+  lines.push('Credit today: '+money(st.credit+st.partialDue)+(st.partialDue?' (partial due '+money(st.partialDue)+')':''));
+  if(st.check) lines.push('Check (not clear): '+money(st.check));
+  const creditByPerson=new Map();
+  list.forEach(r=>{ const due=dueOf(r); if(due>0){ const name=(r.person||'').trim()||'No name written'; creditByPerson.set(name,(creditByPerson.get(name)||0)+due); } });
+  if(creditByPerson.size){
+    lines.push('','Credit by name:');
+    [...creditByPerson.entries()].sort((a,b)=>b[1]-a[1]).forEach(([name,amt])=>lines.push('- '+name+': '+money(amt)));
+  }
+  if(items.length){
+    lines.push('','Top items:');
+    items.slice(0,5).forEach((i,x)=>lines.push((x+1)+'. '+i.name+' x'+i.qty+' - '+money(i.amount)));
+  }
+  lines.push('',"Star's Cafe Sales Diary");
+  return lines.join('\n');
+}
+function renderSummaryPreview(){
+  const box=$('summaryPreview'); if(!box) return;
+  box.textContent=summaryText();
+  const {list}=reportData();
+  $('whatsappSummaryBtn').disabled=!list.length;
+  $('copySummaryBtn').disabled=!list.length;
+}
 function updateReportVisibility(){
   const show=analysisDateSelected && !!$('analysisDate').value;
   $('reportSection').classList.toggle('report-hidden',!show);
@@ -1783,8 +1826,9 @@ function updateReportVisibility(){
     const {date,list}=reportData();
     $('pdfBtn').disabled=!list.length;
     $('whatsappReportBtn').disabled=!list.length;
+    renderSummaryPreview();
     if(!list.length) setMsg('reportMsg','No record for '+prettyDate(date)+'. Scan that date and Save Day first.',false);
-    else setMsg('reportMsg','Date selected: '+prettyDate(date)+'. Now download the PDF or send it on WhatsApp.');
+    else setMsg('reportMsg','Date selected: '+prettyDate(date)+'. Summary is ready below. Send it on WhatsApp or download the PDF.');
   }
 }
 $('analysisDate').addEventListener('change',()=>{ analysisDateSelected=!!$('analysisDate').value; renderAnalysis(); updateReportVisibility(); });
@@ -1794,6 +1838,18 @@ $('analysisYesterdayBtn').onclick=()=>{
   $('analysisDate').value=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
   analysisDateSelected=true;
   renderAnalysis(); updateReportVisibility();
+};
+$('whatsappSummaryBtn').onclick=()=>{
+  const {date,list}=reportData();
+  if(!list.length){ setMsg('reportMsg','No record for this date. Nothing to send.',false); return; }
+  window.open('https://wa.me/?text='+encodeURIComponent(summaryText()),'_blank','noopener');
+  setMsg('reportMsg','WhatsApp opened with the summary of '+prettyDate(date)+'. Choose the chat and tap Send.');
+};
+$('copySummaryBtn').onclick=async()=>{
+  const {date,list}=reportData();
+  if(!list.length){ setMsg('reportMsg','No record for this date. Nothing to copy.',false); return; }
+  try{ await navigator.clipboard.writeText(summaryText()); setMsg('reportMsg','Summary copied for '+prettyDate(date)+'. Paste it anywhere.'); }
+  catch(e){ setMsg('reportMsg','Copy did not work on this phone. Use Send Summary on WhatsApp.',false); }
 };
 $('pdfBtn').onclick=()=>{
   const {date,list}=reportData();
