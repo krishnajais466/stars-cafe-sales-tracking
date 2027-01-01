@@ -7,7 +7,7 @@ Private daily sales diary for Star's Cafe.
 - Credit people by name, with balance due and one-tap WhatsApp reminder
 - Sales analysis by person and by item
 - Saved days, history, CSV and backup download
-- Records stay in the phone browser (localStorage)
+- Records stay in the device browser (localStorage) and sync to Firebase after login
 
 Diary scan rules: left number = quantity, middle = item, right = price. Paid = Cash. Paid On / On / Online = Online. Any name written on the payment side instead of Paid (Bank, Bike, Sushant, F3, Office) = Credit under that exact name, never Cash/Online/Check. No Paid written = Credit (no name means credit with name to add). Paid/Paid On with a name means that person paid. Partial Paid = some amount received, the rest stays due as credit. Check is only for truly unreadable writing. The payment note applies to the whole order group. A crossed-out word (pen line through it) is cancelled and ignored completely - for example "Paid" with "on" crossed out is Cash; an underline below a word is only emphasis and the word still counts. Each right-side note belongs only to the order group at the same height between the same separator lines - notes must never swap or shift to the group above or below.
 
@@ -89,3 +89,12 @@ Pattern from the owner's confirmed shortcuts: flavour initial(s) + category word
 - The entry saves on the phone per date (localStorage) and stays there when the site is reopened. Saving again on the same date updates that date's amount.
 - The card shows the saved amount with diary cash for that date and the difference (matches / more / less), so a mismatch is visible immediately.
 - History rows show the cash collected entry, the PDF hisaab includes the actual cash collected line, backup download includes cash entries, and Delete Data removes them.
+
+## Firebase login sync (phone + iPad)
+
+- Homepage has a Login & Sync card: Login with Google, or email + password (Create Account first time).
+- Same login on phone and iPad shows the same hisaab. Saved days, credit payments, credit people (with custom reminders) and daily cash entries sync to Firestore under `users/{uid}/days/{date}` and `users/{uid}/meta/...`.
+- Firestore rules must allow only the owner: `match /users/{userId}/{document=**} { allow read, write: if request.auth != null && request.auth.uid == userId; }`
+- Authentication authorized domains must include `stars-cafe-sales-tracking.vercel.app`.
+- First login merges device data with account data (newer saved day wins per date; payments and people are combined), then uploads. After that, every Save Day / payment / cash entry syncs automatically, and changes from the other device appear live.
+- The scan PIN is never synced. Unsaved item edits sync only after Save Day.

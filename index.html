@@ -373,6 +373,11 @@ textarea{width:100%;min-height:104px;padding:11px 12px;border:1px solid #a99f87;
 .cash-saved{background:var(--green-soft);border-radius:13px;padding:11px 12px;margin-top:12px;font-size:14px;line-height:1.5}
 .cash-saved b{color:var(--green)}
 @media(max-width:360px){.cash-entry-grid{grid-template-columns:1fr}}
+.sync-status{background:var(--green-soft);border-radius:13px;padding:11px 12px;margin-top:10px;font-size:14px;line-height:1.5}
+.sync-status b{color:var(--green)}
+.sync-user{display:none;margin-top:12px}
+.sync-user.show{display:block}
+#syncLoginBox.hide{display:none}
 .reminder-preview{background:#e7f0e8;border-radius:12px;padding:11px 12px;margin-top:10px;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
 </style>
 </head>
@@ -408,9 +413,35 @@ textarea{width:100%;min-height:104px;padding:11px 12px;border:1px solid #a99f87;
         <p class="home-note" id="homeNote"></p>
       </div>
 
+      <div class="card" id="syncCard">
+        <h2>Login &amp; Sync</h2>
+        <p class="small">Login with the same account on phone and iPad. Saved days, credit hisaab, payments and cash entries will sync on both. Only your login can see your data.</p>
+        <div class="sync-status" id="syncStatus" aria-live="polite"><b>Checking login...</b></div>
+        <div id="syncLoginBox">
+          <button class="btn goldbtn" id="googleLoginBtn" type="button" style="margin-top:12px">Login with Google</button>
+          <label for="syncEmail">Email</label>
+          <input id="syncEmail" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="Email">
+          <label for="syncPassword">Password</label>
+          <input id="syncPassword" type="password" autocomplete="current-password" placeholder="Password">
+          <div class="btn-row">
+            <button class="btn" id="emailLoginBtn" type="button">Login</button>
+            <button class="btn light" id="emailSignupBtn" type="button">Create Account</button>
+          </div>
+          <p class="small">First time with email? Tap Create Account once, then use the same email and password on iPad. Google login is easier: same Google account on both.</p>
+        </div>
+        <div class="sync-user" id="syncUserBox">
+          <p class="small" id="syncUserText"></p>
+          <div class="btn-row">
+            <button class="btn goldbtn" id="syncNowBtn" type="button">Sync Now</button>
+            <button class="btn light" id="syncLogoutBtn" type="button">Logout</button>
+          </div>
+        </div>
+        <p class="msg" id="syncMsg" aria-live="polite"></p>
+      </div>
+
       <div class="card" id="cashEntryCard">
         <h2>Daily cash collected</h2>
-        <p class="small">Write how much cash you actually collected on this date, then tap Save. It stays saved on this phone for that date.</p>
+        <p class="small">Write how much cash you actually collected on this date, then tap Save. It stays saved for that date and syncs when you are logged in.</p>
         <div class="cash-entry-grid">
           <div><label for="cashEntryDate">Date</label><input id="cashEntryDate" type="date"></div>
           <div><label for="cashEntryAmount">Cash collected (₹)</label><input id="cashEntryAmount" type="number" min="0" step="1" inputMode="numeric" placeholder="₹ Cash amount"></div>
@@ -435,7 +466,7 @@ textarea{width:100%;min-height:104px;padding:11px 12px;border:1px solid #a99f87;
         </button>
         <button class="qbtn dark" type="button" id="quickSaveBtn">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
-          Save Day<small>Saved on this phone</small>
+          Save Day<small>Saved + sync on login</small>
         </button>
       </div>
       <p class="msg" id="homeMsg" aria-live="polite"></p>
@@ -656,7 +687,7 @@ textarea{width:100%;min-height:104px;padding:11px 12px;border:1px solid #a99f87;
     <section class="view" id="view-history" aria-label="History">
       <div class="card">
         <h2>Saved days</h2>
-        <p class="small">Records stay only on this phone. Clearing browser data can delete them, so keep a backup.</p>
+        <p class="small">Login on Home to sync records to your account for phone and iPad. Without login, records stay only on this device. Keep a backup also.</p>
         <div id="history"></div>
         <p class="msg" id="backupReminder" aria-live="polite"></p>
         <h3>Recent days trend</h3>
@@ -1328,7 +1359,7 @@ function renderHistory(){
   const br=$('backupReminder');
   if(br){
     if(!dates.length) br.textContent='';
-    else if(!lastBackup) br.textContent='Suggestion: download a backup now. Records are only on this phone.';
+    else if(!lastBackup) br.textContent='Suggestion: download a backup now, and login on Home so records also sync to your account.';
     else if(Date.now()-lastBackup>7*24*60*60*1000) br.textContent='Suggestion: last backup is more than 7 days old. Download a fresh backup.';
     else br.textContent='Backup is recent. Good.';
     br.className='msg '+(lastBackup&&Date.now()-lastBackup<=7*24*60*60*1000?'ok':'err');
@@ -2044,6 +2075,300 @@ setTimeout(()=>{
   const sk=$('skeleton'); sk.style.opacity='0';
   setTimeout(()=>sk.remove(),320);
 },450);
+</script>
+
+<script type="module">
+/* Firebase login + sync (phone and iPad, same account).
+   Local storage stays as the offline copy. When logged in, saved days,
+   credit payments, credit people and cash entries sync to Firestore
+   under users/{uid}/... so the published rules (only own uid) apply.
+   The scan PIN is never synced. */
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { getFirestore, collection, doc, getDocs, getDoc, writeBatch, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAGQAaZUCSZEEcXgfDqpwwup59Ee-C5Dl4",
+  authDomain: "stars-cafe-sales-diary.firebaseapp.com",
+  projectId: "stars-cafe-sales-diary",
+  storageBucket: "stars-cafe-sales-diary.firebasestorage.app",
+  messagingSenderId: "766472971652",
+  appId: "1:766472971652:web:9f665dfb101024dfba29d1",
+  measurementId: "G-ZN6ZR7XR0V"
+};
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+setPersistence(auth, browserLocalPersistence).catch(()=>{});
+getRedirectResult(auth).catch(()=>{});
+
+const syncKeys = new Set([storageKey, payKey, oldPayKey, peopleKey, cashKey]);
+let syncUser = null;
+let applyingRemote = false;
+let syncTimer = null;
+let syncing = false;
+let syncQueued = false;
+let unsubscribers = [];
+let firstMergeDoneFor = null;
+
+function setSyncStatus(html){
+  const el = document.getElementById('syncStatus');
+  if(el) el.innerHTML = html;
+}
+function syncErrorText(err){
+  const code = (err && err.code) || '';
+  if(code.includes('unauthorized-domain')) return 'This website domain is not allowed in Firebase yet. Add stars-cafe-sales-tracking.vercel.app in Authentication > Settings > Authorized domains, then try again.';
+  if(code.includes('popup-blocked') || code.includes('popup-closed')) return 'Google login popup was blocked or closed. Trying the redirect login instead...';
+  if(code.includes('operation-not-allowed')) return 'This login method is not ON in Firebase. Turn Google and Email/Password ON in Authentication > Sign-in method.';
+  if(code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) return 'Email or password is wrong. First time? Tap Create Account.';
+  if(code.includes('email-already-in-use')) return 'This email account already exists. Tap Login.';
+  if(code.includes('weak-password')) return 'Password is too short. Use at least 6 characters.';
+  if(code.includes('invalid-email')) return 'Write a correct email.';
+  if(code.includes('permission-denied')) return 'Firestore rules blocked sync. Publish the rules given for users/{userId}, then tap Sync Now.';
+  if(code.includes('unavailable') || code.includes('network')) return 'Internet problem. Data is safe on this device; sync will work when internet is back.';
+  return 'Sync problem: ' + ((err && err.message) || 'please try again.');
+}
+function localState(){
+  return {
+    days: loadSaved() || {},
+    payments: loadPayments() || [],
+    people: loadPeople() || [],
+    cash: loadCashEntries() || {}
+  };
+}
+function writeLocalState(state){
+  applyingRemote = true;
+  try{
+    localStorage.setItem(storageKey, JSON.stringify(state.days || {}));
+    localStorage.setItem(payKey, JSON.stringify(state.payments || []));
+    localStorage.setItem(peopleKey, JSON.stringify(state.people || []));
+    localStorage.setItem(cashKey, JSON.stringify(state.cash || {}));
+  } finally { applyingRemote = false; }
+}
+function newer(a,b){
+  const ta = Date.parse((a && a.savedAt) || '') || 0;
+  const tb = Date.parse((b && b.savedAt) || '') || 0;
+  return ta >= tb ? a : b;
+}
+function mergeStates(local, cloud){
+  const days = {};
+  const dates = new Set([...Object.keys(local.days||{}), ...Object.keys(cloud.days||{})]);
+  dates.forEach(date=>{
+    const l = (local.days||{})[date], c = (cloud.days||{})[date];
+    days[date] = (l && c) ? newer(l,c) : (l || c);
+  });
+  const payMap = new Map();
+  [...(cloud.payments||[]), ...(local.payments||[])].forEach(p=>{
+    if(!p) return;
+    const id = p.id || (p.date+'|'+p.person+'|'+p.amount);
+    payMap.set(id, {...p, id});
+  });
+  const peopleMap = new Map();
+  [...(cloud.people||[]), ...(local.people||[])].forEach(person=>{
+    if(!person || !person.name) return;
+    const key = person.name.trim().toLowerCase();
+    const old = peopleMap.get(key) || {};
+    peopleMap.set(key, {
+      name: person.name,
+      phone: person.phone || old.phone || '',
+      reminder: person.reminder || old.reminder || ''
+    });
+  });
+  const cash = {};
+  const cashDates = new Set([...Object.keys(local.cash||{}), ...Object.keys(cloud.cash||{})]);
+  cashDates.forEach(date=>{
+    const l = (local.cash||{})[date], c = (cloud.cash||{})[date];
+    cash[date] = (l && c) ? newer(l,c) : (l || c);
+  });
+  return {days, payments:[...payMap.values()], people:[...peopleMap.values()], cash};
+}
+function refreshUiFromLocal(){
+  const date = document.getElementById('saleDate').value || todayISO();
+  const saved = loadSaved();
+  const hasCurrent = rows.some(r => (r.item||'').trim() && +r.amount > 0);
+  if(!hasCurrent && saved[date] && saved[date].rows && saved[date].rows.length){
+    rows = structuredClone(saved[date].rows);
+  }
+  renderRows(); renderAnalysis(); renderHistory(); loadCashEntryIntoBox();
+  if(typeof openCreditName !== 'undefined' && openCreditName !== null) renderCreditPerson(false);
+}
+async function fetchCloudState(uid){
+  const daysSnap = await getDocs(collection(db, 'users', uid, 'days'));
+  const days = {};
+  daysSnap.forEach(d=>{ const v = d.data(); days[d.id] = {savedAt: v.savedAt || '', rows: v.rows || []}; });
+  const metaSnap = await getDoc(doc(db, 'users', uid, 'meta', 'credit'));
+  const cashSnap = await getDoc(doc(db, 'users', uid, 'meta', 'cash'));
+  const meta = metaSnap.exists() ? metaSnap.data() : {};
+  const cashDoc = cashSnap.exists() ? cashSnap.data() : {};
+  return {days, payments: meta.payments || [], people: meta.people || [], cash: cashDoc.entries || {}};
+}
+async function uploadState(uid, state, deleteMissing){
+  const batch = writeBatch(db);
+  const daysRef = collection(db, 'users', uid, 'days');
+  if(deleteMissing){
+    const existing = await getDocs(daysRef);
+    existing.forEach(d=>{ if(!state.days[d.id]) batch.delete(d.ref); });
+  }
+  Object.entries(state.days || {}).forEach(([date, day])=>{
+    batch.set(doc(db, 'users', uid, 'days', date), {
+      savedAt: day.savedAt || new Date().toISOString(),
+      rows: day.rows || [],
+      updatedAt: serverTimestamp()
+    });
+  });
+  batch.set(doc(db, 'users', uid, 'meta', 'credit'), {
+    payments: state.payments || [], people: state.people || [], updatedAt: serverTimestamp()
+  });
+  batch.set(doc(db, 'users', uid, 'meta', 'cash'), {
+    entries: state.cash || {}, updatedAt: serverTimestamp()
+  });
+  await batch.commit();
+}
+async function fullSync(reason){
+  if(!syncUser) return;
+  if(syncing){ syncQueued = true; return; }
+  syncing = true;
+  const uid = syncUser.uid;
+  setSyncStatus('<b>Syncing...</b> Please keep this page open for a few seconds.');
+  try{
+    if(firstMergeDoneFor !== uid){
+      const cloud = await fetchCloudState(uid);
+      const merged = mergeStates(localState(), cloud);
+      writeLocalState(merged);
+      await uploadState(uid, merged, false);
+      firstMergeDoneFor = uid;
+      refreshUiFromLocal();
+    } else {
+      await uploadState(uid, localState(), true);
+    }
+    const time = new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
+    setSyncStatus('<b>Synced.</b> Last sync ' + time + '. Same login on iPad will show this hisaab.');
+    setMsg('syncMsg','Sync done.');
+  }catch(err){
+    setSyncStatus('<b>Sync not done.</b> ' + syncErrorText(err));
+    setMsg('syncMsg', syncErrorText(err), false);
+  }finally{
+    syncing = false;
+    if(syncQueued){ syncQueued = false; scheduleSync(300); }
+  }
+}
+function scheduleSync(delay){
+  if(!syncUser || applyingRemote) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(()=>fullSync('change'), delay || 900);
+}
+/* Any local save (Save Day, payment, person, cash entry, delete)
+   automatically syncs when logged in. */
+try{
+  const originalSetItem = localStorage.setItem.bind(localStorage);
+  const originalRemoveItem = localStorage.removeItem.bind(localStorage);
+  localStorage.setItem = function(key, value){
+    originalSetItem(key, value);
+    if(syncKeys.has(key)) scheduleSync();
+  };
+  localStorage.removeItem = function(key){
+    originalRemoveItem(key);
+    if(syncKeys.has(key)) scheduleSync();
+  };
+}catch(e){ /* polling below still catches saves */ }
+/* Fallback: some phone browsers do not allow overriding localStorage
+   methods, so also watch the saved data signature while logged in. */
+let lastLocalSignature = '';
+setInterval(()=>{
+  if(!syncUser || applyingRemote || syncing) return;
+  const sig = [storageKey,payKey,peopleKey,cashKey].map(k=>localStorage.getItem(k)||'').join('|');
+  if(lastLocalSignature && sig !== lastLocalSignature) scheduleSync();
+  lastLocalSignature = sig;
+}, 3000);
+function stopListeners(){
+  unsubscribers.forEach(u=>{ try{u();}catch(e){} });
+  unsubscribers = [];
+}
+function startListeners(uid){
+  stopListeners();
+  const onRemote = async ()=>{
+    if(applyingRemote || syncing || !syncUser || syncUser.uid !== uid) return;
+    try{
+      const cloud = await fetchCloudState(uid);
+      const merged = mergeStates(localState(), cloud);
+      if(JSON.stringify(merged) !== JSON.stringify(localState())){
+        writeLocalState(merged);
+        refreshUiFromLocal();
+        const time = new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
+        setSyncStatus('<b>Synced.</b> Updated from your other device at ' + time + '.');
+      }
+    }catch(e){ /* next Sync Now will show the error */ }
+  };
+  let firstDays = true, firstMeta = true, firstCash = true;
+  unsubscribers.push(onSnapshot(collection(db,'users',uid,'days'), ()=>{ if(firstDays){firstDays=false;return;} onRemote(); }, ()=>{}));
+  unsubscribers.push(onSnapshot(doc(db,'users',uid,'meta','credit'), ()=>{ if(firstMeta){firstMeta=false;return;} onRemote(); }, ()=>{}));
+  unsubscribers.push(onSnapshot(doc(db,'users',uid,'meta','cash'), ()=>{ if(firstCash){firstCash=false;return;} onRemote(); }, ()=>{}));
+}
+function paintAuth(user){
+  const loginBox = document.getElementById('syncLoginBox');
+  const userBox = document.getElementById('syncUserBox');
+  if(user){
+    loginBox.classList.add('hide');
+    userBox.classList.add('show');
+    document.getElementById('syncUserText').textContent = 'Logged in as ' + (user.email || user.displayName || 'your account') + '. Use this same login on iPad.';
+  } else {
+    loginBox.classList.remove('hide');
+    userBox.classList.remove('show');
+    setSyncStatus('<b>Not logged in.</b> Data is only on this device right now. Login to sync phone and iPad.');
+  }
+}
+onAuthStateChanged(auth, async user=>{
+  syncUser = user;
+  paintAuth(user);
+  if(user){
+    setMsg('syncMsg','Login done. Syncing your hisaab...');
+    await fullSync('login');
+    startListeners(user.uid);
+  } else {
+    stopListeners();
+    firstMergeDoneFor = null;
+  }
+});
+document.getElementById('googleLoginBtn').onclick = async ()=>{
+  setMsg('syncMsg','Opening Google login...');
+  try{
+    await signInWithPopup(auth, new GoogleAuthProvider());
+  }catch(err){
+    const code = (err && err.code) || '';
+    if(code.includes('popup-blocked') || code.includes('popup-closed') || code.includes('cancelled-popup')){
+      setMsg('syncMsg','Popup blocked. Opening Google login on this page...', false);
+      try{ await signInWithRedirect(auth, new GoogleAuthProvider()); return; }catch(e){}
+    }
+    setMsg('syncMsg', syncErrorText(err), false);
+    setSyncStatus('<b>Login not done.</b> ' + syncErrorText(err));
+  }
+};
+function emailPassword(){
+  return {
+    email: document.getElementById('syncEmail').value.trim(),
+    password: document.getElementById('syncPassword').value
+  };
+}
+document.getElementById('emailLoginBtn').onclick = async ()=>{
+  const {email,password} = emailPassword();
+  if(!email || !password){ setMsg('syncMsg','Write email and password first.', false); return; }
+  setMsg('syncMsg','Logging in...');
+  try{ await signInWithEmailAndPassword(auth, email, password); }
+  catch(err){ setMsg('syncMsg', syncErrorText(err), false); }
+};
+document.getElementById('emailSignupBtn').onclick = async ()=>{
+  const {email,password} = emailPassword();
+  if(!email || !password){ setMsg('syncMsg','Write email and password first.', false); return; }
+  setMsg('syncMsg','Creating account...');
+  try{ await createUserWithEmailAndPassword(auth, email, password); }
+  catch(err){ setMsg('syncMsg', syncErrorText(err), false); }
+};
+document.getElementById('syncNowBtn').onclick = ()=>fullSync('manual');
+document.getElementById('syncLogoutBtn').onclick = async ()=>{
+  stopListeners();
+  await signOut(auth);
+  setMsg('syncMsg','Logged out. Data stays on this device and in your account.');
+};
 </script>
 </body>
 </html>
