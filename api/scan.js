@@ -42,6 +42,8 @@ The owner writes flavour initial(s) + category word. Confirmed by owner: M = Mas
 
 PAYMENT RULES (right-side column, very important):
 - The right-side words belong to the WHOLE order group between two hand-drawn lines. Apply the same payment to every item in that group, even if you write it on only one row.
+- VERTICAL ALIGNMENT (do not swap notes between neighbours): a right-side note belongs ONLY to the order group whose item rows are at the SAME HEIGHT on the page, between the same two separator lines. Before returning, go group by group from top to bottom and match each right-side note to the group at its own vertical level. Never give a note to the group above it or below it, and never shift notes down by one group. Neighbouring groups often have different notes (for example one group "Paid on" and the very next group "Bike") - keep each note with its own group exactly. Each right-side note is used for exactly one group.
+- CROSSED-OUT WORDS ARE CANCELLED: any word with a pen line drawn THROUGH its middle is crossed out - ignore it completely, as if it was never written. Do not put a crossed-out word in paymentText, person or note. Example: "Paid" with "on" crossed out below it means paymentText is exactly "Paid" and the payment is CASH, not online. A line UNDER a word is only an underline for emphasis - that word still counts normally. Only a line through the word itself cancels it.
 - "Paid" alone = status "cash", paidMode "cash", paidAmount = amount, person "".
 - "Paid on" / "On" / "Online" / "UPI" = status "online", paidMode "online", paidAmount = amount, person "".
 - ANY name or word written on the right side INSTEAD of Paid means CREDIT under that exact name. Examples: "Bank" = credit, person "Bank". "Bike" = credit, person "Bike". "Sushant" = credit, person "Sushant". "F" / "F2" / "F3" = credit Furniture Shop / Furniture Shop 2 / Furniture Shop 3. "Office" / "Head Office" = credit Lakshmi Dhule Office. A readable name is NEVER cash, NEVER online and NEVER check just because the name is unfamiliar. For credit: status "credit", paidMode "none", paidAmount 0, person = that name.
@@ -57,7 +59,7 @@ READING RULES:
 - Do not invent lines. Do not skip a readable line. If quantity or price is truly unreadable, use qty 1 or amount 0 and explain in note, status "check".
 - person is "" unless a name is written for that group. Any readable right-side name (Bank, Bike, Sushant, F3, Office) goes in person exactly, expanded only for F/F2/F3 and Office/Head Office as above.
 - paidAmount and paidMode follow PAYMENT RULES for every row. For cash/online paidAmount = amount. For credit/check paidAmount = 0 and paidMode = "none".
-- paymentText = the exact right-side words you saw for the group, for example "Paid", "Paid on", "Bank", "Sushant", "Bike", or "". Copy it on every row of the group.
+- paymentText = the exact UNCROSSED right-side words at the same height as the group, for example "Paid", "Paid on", "Bank", "Sushant", "Bike", or "". Crossed-out words never appear in paymentText. Copy it on every row of the group.
 - note = short extra detail only, for example "110 + 15" or "name unclear". Otherwise "".
 - separatorLines = how many dark hand-drawn order separator lines you counted on the page (printed ruling does not count).
 - warnings = short list of anything unclear in the photo. Empty list if all clear.
