@@ -260,17 +260,19 @@ main{padding:18px 16px 104px}
   .item-main .stepper button{width:27px}
 }
 
-.sample-chip{display:inline-block;background:#c79a2e;color:#201703;border-radius:99px;padding:4px 10px;font-size:12px;font-weight:800;margin-left:8px;vertical-align:middle}
 .brand-btn{background:none;border:0;color:inherit;text-align:left;padding:0;cursor:pointer}
 .quick-add{display:grid;grid-template-columns:64px 1fr 92px;gap:8px;margin-top:10px}
 .quick-add input{min-height:50px}
 @media(max-width:380px){.quick-add{grid-template-columns:56px 1fr 82px}}
 .site-foot{text-align:center;padding:4px 16px 18px;font-size:13px;color:var(--muted)}
 .site-foot a{color:var(--green2);font-weight:700}
-.date-tools{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:end;margin:10px 0}
+.date-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:stretch;margin:10px 0}
+.date-tools .date-field{grid-column:1/-1}
 .date-tools label{margin:0}
 .date-tools input{min-height:50px}
-.chip-btn{border:1.5px solid var(--green);background:#fff;color:var(--green);border-radius:12px;padding:0 13px;min-height:50px;font-weight:800}
+.chip-btn{border:1.5px solid var(--green);background:#fff;color:var(--green);border-radius:12px;padding:0 10px;min-height:50px;width:100%;font-weight:800;white-space:nowrap}
+.chip-btn.active{background:var(--green);color:#fff}
+#analysisDateLabel{margin:2px 0 10px}
 .compare-box{background:#fff8e6;border-radius:14px;padding:12px 14px;margin:10px 0;font-size:14px;line-height:1.55}
 .pay-strip{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}
 .pay-strip div{border-radius:13px;padding:9px 10px;background:#fff;color:var(--green)}
@@ -299,7 +301,6 @@ main{padding:18px 16px 104px}
 .credit-total{background:#173d2a;color:#fff;border-radius:16px;padding:16px;margin:12px 0}
 .credit-total span{display:block;color:#f3d98b;font-size:13px;font-weight:700}
 .credit-total b{display:block;font-size:30px;margin-top:3px}
-@media(max-width:380px){.date-tools{grid-template-columns:1fr 1fr}.date-tools .date-field{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -318,7 +319,7 @@ main{padding:18px 16px 104px}
     <!-- HOME -->
     <section class="view active" id="view-home" aria-label="Home">
       <div class="summary">
-        <p class="label">Today's total sales<span class="sample-chip" id="sampleChip">Sample data</span></p>
+        <p class="label">Today's total sales</p>
         <p class="total" id="sumTotal">₹0</p>
         <div class="mini">
           <div><span>Bills</span><b id="sumBills">0</b></div>
@@ -399,10 +400,7 @@ main{padding:18px 16px 104px}
         </div>
 
         <button class="btn goldbtn" id="scanBtn" type="button" style="margin-top:12px" disabled>Scan Diary Photo</button>
-        <div class="btn-row">
-          <button class="btn light" id="sampleBtn" type="button">Sample Result</button>
-          <button class="btn light" id="clearPhotoBtn" type="button">Remove Photo</button>
-        </div>
+        <button class="btn light" id="clearPhotoBtn" type="button" style="margin-top:10px">Remove Photo</button>
         <p class="msg" id="scanMsg" aria-live="polite"></p>
       </div>
     </section>
@@ -411,7 +409,7 @@ main{padding:18px 16px 104px}
     <section class="view" id="view-items" aria-label="Items">
       <div class="card">
         <h2>Items</h2>
-        <div class="notice" id="sampleNotice"><b>Sample:</b> Check every name before saving.</div>
+        <div class="notice">Check every item name, price and payment before saving.</div>
         <label for="searchInput">Item search</label>
         <input id="searchInput" type="search" placeholder="Item or person name">
         <h3>Add an item quickly</h3>
@@ -423,7 +421,7 @@ main{padding:18px 16px 104px}
         <button class="btn goldbtn" id="quickAddBtn" type="button" style="margin-top:10px">Add Item</button>
         <div class="list-head" aria-hidden="true"><span>Qty</span><span>Item</span><span class="amount-head">Amount</span><span></span></div>
         <div id="rows"></div>
-        <div id="emptyRows" hidden><p class="small">No item found.</p><button class="btn light" id="clearSearchBtn" type="button">Clear Search</button></div>
+        <div id="emptyRows" hidden><p class="small" id="emptyRowsText">No items yet.</p><button class="btn light" id="clearSearchBtn" type="button">Clear Search</button></div>
         <div class="btn-row">
           <button class="btn light" id="addRowBtn" type="button">+ Add Item</button>
           <button class="btn light" id="addGroupBtn" type="button">+ New Bill</button>
@@ -559,24 +557,8 @@ main{padding:18px 16px 104px}
 </div>
 
 <script>
-const sampleRows = [
-  {group:1,qty:1,item:'Cheese Garlic Bread',amount:100,status:'credit',note:'Name written: Sushant',person:'Sushant'},
-  {group:1,qty:1,item:'W.S. Pasta',amount:150,status:'credit',note:'Name written: Sushant',person:'Sushant'},
-  {group:2,qty:3,item:'Coke',amount:90,status:'credit',note:'Name written: Sushant',person:'Sushant'},
-  {group:3,qty:1,item:'Peri Peri Fries',amount:125,status:'online',note:'110 + 15, Paid On',person:''},
-  {group:3,qty:1,item:'P. Pizza',amount:200,status:'online',note:'Paid On',person:''},
-  {group:4,qty:2,item:'Tea',amount:40,status:'check',note:'Bike (check meaning)',person:''},
-  {group:5,qty:1,item:'Adrak Tea',amount:25,status:'online',note:'Paid On',person:''},
-  {group:6,qty:3,item:'Amul Kadai Milk',amount:90,status:'cash',note:'Paid = Cash',person:''},
-  {group:6,qty:1,item:'P. Pizza',amount:200,status:'cash',note:'Paid = Cash',person:''},
-  {group:7,qty:1,item:'Veg Toast Sa (check)',amount:90,status:'online',note:'Paid On',person:''},
-  {group:7,qty:1,item:'Fries',amount:100,status:'online',note:'Paid On',person:''},
-  {group:7,qty:1,item:'Water',amount:10,status:'online',note:'Paid On',person:''}
-];
-let rows = structuredClone(sampleRows);
-let sampleLoaded = true;
+let rows = [];
 let analysisDateSelected=false;
-function setSample(on){ sampleLoaded=on; const c=document.getElementById('sampleChip'); if(c) c.hidden=!on; const n=document.getElementById('sampleNotice'); if(n) n.hidden=!on; }
 const $ = id => document.getElementById(id);
 const money = n => '₹' + Math.round(n).toLocaleString('en-IN');
 const storageKey = 'starsCafeSalesDiaryV1';
@@ -761,6 +743,8 @@ function renderRows(){
     holder.append(box);
   });
   $('emptyRows').hidden=shown!==0;
+  $('emptyRowsText').textContent=q?'No item found.':'No items yet. Scan the diary or add an item above.';
+  $('clearSearchBtn').hidden=!q;
 }
 
 function totals(list){
@@ -806,6 +790,12 @@ function renderAnalysis(){
   if(yRows.length){ const yd=home.total-totals(yRows).total; homeNote+=(homeNote?' ':'')+'Yesterday: '+money(totals(yRows).total)+' ('+(yd>=0?money(yd)+' more today':money(-yd)+' less today')+').'; }
   $('homeNote').textContent=homeNote;
   const aDate=analysisDateValue();
+  const yBtnDate=new Date(); yBtnDate.setDate(yBtnDate.getDate()-1);
+  const yBtnISO=new Date(yBtnDate.getTime()-yBtnDate.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  $('analysisTodayBtn').classList.toggle('active',aDate===todayISO());
+  $('analysisTodayBtn').setAttribute('aria-pressed',aDate===todayISO()?'true':'false');
+  $('analysisYesterdayBtn').classList.toggle('active',aDate===yBtnISO);
+  $('analysisYesterdayBtn').setAttribute('aria-pressed',aDate===yBtnISO?'true':'false');
   const aRows=rowsForDate(aDate);
   const t=totals(aRows);
   $('analysisDateLabel').textContent=aRows.length
@@ -1027,7 +1017,7 @@ function renderHistory(){
     load.onclick=()=>{
       rows=structuredClone(saved[date].rows||[]); $('saleDate').value=date;
       $('saleDate').dispatchEvent(new Event('change'));
-      setSample(false); renderRows(); renderAnalysis(); showView('items');
+      renderRows(); renderAnalysis(); showView('items');
       setMsg('rowMsg','Record opened for '+date+'.');
     };
     row.append(left,load); holder.append(row);
@@ -1213,7 +1203,7 @@ function saveDay(msgId){
   if(saved[date] && !confirm('A record already exists for '+date+'. Save over it?')) return;
   saved[date]={savedAt:new Date().toISOString(),rows:structuredClone(clean)};
   localStorage.setItem(storageKey,JSON.stringify(saved));
-  rows=structuredClone(clean); setSample(false);
+  rows=structuredClone(clean); 
   renderRows(); renderAnalysis(); renderHistory(); updateReportVisibility();
   setMsg(msgId,'Saved. Total for '+date+': '+money(totals(clean).total)+'.');
 }
@@ -1356,7 +1346,7 @@ $('scanBtn').onclick=async()=>{
   }
   // Decide once, before scanning many pages: add to today or replace.
   let addToToday=false;
-  if(!sampleLoaded && rows.some(r=>r.item.trim() && +r.amount>0)){
+  if(rows.some(r=>r.item.trim() && +r.amount>0)){
     addToToday=confirm('Add these pages to today\'s items? Tap Cancel to replace today\'s items with these pages only.');
   }
   const btn=$('scanBtn'); const btnText=btn.textContent; btn.disabled=true;
@@ -1386,7 +1376,7 @@ $('scanBtn').onclick=async()=>{
     } else {
       rows=scannedAll;
     }
-    setSample(false); $('searchInput').value='';
+    $('searchInput').value='';
     renderRows(); renderAnalysis(); showView('items');
     const t=totals(rows);
     setMsg('rowMsg','Scan done: '+pagesDone+(pagesDone===1?' page':' pages')+', '+t.bills+' bills, '+t.qty+' quantity, total '+money(t.total)+'. Check every order box, then Save Day.'+(allWarnings.length?' Please check: '+allWarnings.join(' | '):''));
@@ -1396,11 +1386,6 @@ $('scanBtn').onclick=async()=>{
     btn.disabled=!selectedPhotos.length; btn.textContent=btnText;
   }
 };
-$('sampleBtn').onclick=()=>{
-  rows=structuredClone(sampleRows); setSample(true); $('searchInput').value='';
-  renderRows(); renderAnalysis(); showView('items');
-  setMsg('rowMsg','Sample result loaded. Check every line.');
-};
 let searchTimer;
 $('searchInput').addEventListener('input',()=>{clearTimeout(searchTimer); searchTimer=setTimeout(renderRows,180);});
 $('clearSearchBtn').onclick=()=>{ $('searchInput').value=''; renderRows(); setMsg('rowMsg','Search cleared.'); };
@@ -1409,8 +1394,7 @@ $('quickAddBtn').onclick=()=>{
   const qty=Math.max(1,Math.round(+$('quickQty').value||1));
   if(!item){setMsg('rowMsg','Write the item name first.',false);return;}
   if(!amount){setMsg('rowMsg','Write the item price.',false);return;}
-  const group=rows.length && !sampleLoaded ? Math.max(...rows.map(r=>r.group)) : 1;
-  if(sampleLoaded){ rows=[]; setSample(false); }
+  const group=rows.length ? Math.max(...rows.map(r=>r.group)) : 1;
   rows.push({group,qty,item,amount,status:'check',note:'',person:''});
   $('quickItem').value=''; $('quickAmount').value=''; $('quickQty').value='1'; $('searchInput').value='';
   renderRows(); renderAnalysis(); setMsg('rowMsg',item+' added. Choose Cash, Online or Credit below.');
@@ -1453,7 +1437,7 @@ $('addPersonBtn').onclick=()=>{
 $('clearRowsBtn').onclick=()=>{
   if(!confirm('Clear today items and start a new day? Saved days and credit people will stay.')) return;
   rows=[{group:1,qty:1,item:'',amount:0,status:'check',note:'',person:''}];
-  setSample(false); $('searchInput').value='';
+  $('searchInput').value='';
   renderRows(); renderAnalysis(); setMsg('rowMsg','New day started. Add items or scan the diary.');
 };
 $('csvBtn').onclick=()=>{
