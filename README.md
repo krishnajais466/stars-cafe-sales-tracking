@@ -114,3 +114,7 @@ Pattern from the owner's confirmed shortcuts: flavour initial(s) + category word
 - Cash collected history below the entry first shows the recent 10 days. If there are more entries, Show More opens the whole cash collected history separated month-wise, with each month total and days count, and date-wise rows inside every month. Show Less returns to recent 10 days. Tapping any date still opens it in the entry above.
 - Only Krishna's two allowed emails can enter: `krishnajaiswal.dev@gmail.com` and `krishnajais4666@gmail.com`. Google login with any other email is rejected and logged out; email login, Create Account and Forgot Password also check the allowlist first. The diary stays locked for every other login.
 - Layout overlap fix: bottom menu, sticky Save Day / credit total bars, summary boxes, stat boxes, cash rows and month heads now shrink and wrap safely on small phones, with extra bottom space so the fixed bottom menu does not cover content.
+
+## iPad cash date overlap fix
+
+- The Cash page date and cash amount fields now use shrink-safe equal columns, so the iPad Safari date field stays inside its own box and does not overlap the Cash collected amount field.

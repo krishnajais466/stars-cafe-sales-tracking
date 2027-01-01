@@ -368,8 +368,11 @@ main{padding:18px 16px 104px}
 .person-total-bar span{font-size:14px;color:#f3d98b;font-weight:700}
 .person-total-bar b{font-size:26px;white-space:nowrap;font-variant-numeric:tabular-nums slashed-zero}
 textarea{width:100%;min-height:104px;padding:11px 12px;border:1px solid #a99f87;border-radius:12px;background:#fff;color:var(--ink);font:inherit;font-size:16px;line-height:1.45;resize:vertical}
-.cash-entry-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cash-entry-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cash-entry-grid>*{min-width:0}
 .cash-entry-grid label{margin-top:10px}
+.cash-entry-grid input{display:block;width:100%;min-width:0;max-width:100%}
+.cash-entry-grid input[type="date"]{-webkit-appearance:none;appearance:none;padding-left:10px;padding-right:6px}
 .cash-saved{background:var(--green-soft);border-radius:13px;padding:11px 12px;margin-top:12px;font-size:14px;line-height:1.5}
 .cash-saved b{color:var(--green)}
 @media(max-width:360px){.cash-entry-grid{grid-template-columns:1fr}}
