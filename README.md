@@ -16,3 +16,28 @@ Credit account short forms on the payment side record under the full name: F = F
 Item abbreviations expand to full names: M = Masala (M Pasta = Masala Pasta), VT = Veg Toast (VT Sandwich = Veg Toast Sandwich), A = Adrak (A Tea = Adrak Tea), PP = Peri Peri (PP Fries = Peri Peri Fries), C = Coffee / Cold / Cheese by item (C Coffee = Cold Coffee, C Pasta = Cheese Pasta, C.G. Bread = Cheese Garlic Bread), L = Lemon (L Tea = Lemon Tea), V = Veg, D = Diet Coke, B = Black (B Tea = Black Tea, B Coffee = Black Coffee), Milk = Amul Kadai Milk. Unknown short forms stay as written.
 
 Scan setup (owner only): in Vercel Project Settings > Environment Variables, add GEMINI_API_KEY and SCAN_PIN yourself, then redeploy. Never put the key or PIN in chat, frontend code, or GitHub. The scan route is api/scan.js and checks the PIN on the server.
+
+## Diary item shortcuts (whole menu)
+
+Pattern from the owner's confirmed shortcuts: flavour initial(s) + category word (M Pasta = Masala Pasta, VT Sandwich = Veg Toast Sandwich, PP Fries = Peri Peri Fries, A Tea = Adrak Tea, C Pasta = Cheese Pasta, C Coffee = Cold Coffee, L Tea = Lemon Tea, V Burger = Veg Burger, B Tea/B Coffee = Black, D = Diet Coke, Milk = Amul Kadai Milk). Ch = Chocolate, St = Strawberry, Cn = Corn (C already means Cheese). Dots are optional: W.S. Pasta and WS Pasta both work.
+
+- Combos: DI Combo = Dine-In, BC Combo = Burger, Pasta Combo, Pizza Combo, IC Combo = Icecream. PC Combo by price: 299 Pasta, 499 Pizza.
+- Pizza: J Jain, C Cheese, Cn Corn, VC Veg Cheese, P Paneer, TP Tandoori Paneer, PB Paneer Barbeque, SS/Spl Star's Special.
+- Sandwich: V Veg, VT Veg Toast, VCT Veg Cheese Toast, VCG Veg Cheese Grilled, TP Tandoori Paneer.
+- Burger: V Veg, PP Peri Peri, Db Double, C Cheese, DC D Cheese, P Paneer.
+- Pasta: M Masala, C Cheese, RS Red Sauce, WS White Sauce, PS Pink Sauce.
+- Fries: P Plain, C Cheese, PP Peri Peri, PPC Peri Peri Cheese.
+- Bread: J Jam, Bu Butter, Ch Chocolate, G Garlic, CG Cheese Garlic.
+- Maggie: P Plain, M Masala, Cn Corn, C Cheese, CC Corn Cheese.
+- Nachos: P Plain, C Cheese, S Salsa, PP Peri Peri, J Jalapeno.
+- Tea: R Regular, A Adrak, E Elaichi, L Lemon, Ch Chocolate, G Green.
+- Coffee: B Black, R Regular, Ch Chocolate, C Cold, ChC Chocolate Cold, CCI Cold Coffee Icecream.
+- Mojito: Mi Mint, L Lemon, GA Green Apple, Pe/P Peach, St Strawberry, BL Blue Lagoon.
+- Ice Tea: LIT Lemon, ChIT Chocolate, StIT Strawberry.
+- Milkshake (Shake also works): Va Vanilla, Ch Chocolate, Pi/P Pineapple, O Oreo, Ma Mango, KK Kit Kat, St Strawberry, BS Butterscotch, Ka Kaju.
+- Freakshake (Freak also works): O Oreo, KK Kitkat, Br Brownie.
+- Dessert: HC Hot Chocolate, Br Brownie, CLC Choco Lava Cake, Ch Brownie Chocolate Brownie.
+- Add-Ons: EC Extra Cheese, EP Extra Paneer, EM Extra Mushroom, Dip Dips, KS/Ketchup Ketchup Sachet.
+- Drinks: W Water, Cool Coolsberg, RB Redbull, Coke, TU Thumbs Up, D/DC Diet Coke, Mon Monster.
+- Single letters P/J/S/G/R/O mean different flavours per category; the category word decides (P Pizza = Paneer, P Fries = Plain, P Mojito = Peach). A single letter alone is not expanded, except D, W and Milk.
+- Category only written (just "Tea" or "Burger"): the scan matches amount/qty to menu prices and names the item only if exactly one menu item has that price; if the price is shared (Tea 25, Burger 99) it stays on Check with the options in the note.

@@ -14,41 +14,34 @@ function rateLimited(ip) {
 const PROMPT = `You are reading ONE handwritten cafe sales diary page only. Other pages and faint bleed-through text in the photo must be ignored completely. for Star's Cafe. Analyse the image in detail and return only JSON.
 
 DIARY LAYOUT (very important):
-- Each sale line has: LEFT circled/small number = QUANTITY of that item. MIDDLE = ITEM name (often short forms like M Pasta, VT Sandwich, A Tea, P.P. Fries, C.G. Bread, W.S. Pasta, P. Pizza - expand them using ITEM ABBREVIATIONS below). Then an arrow, then RIGHT number = TOTAL PRICE in rupees for that whole line (not per piece). Example: circled 3, Coke, arrow 90 means qty 3, item Coke, amount 90.
-- If a line has no left number, quantity is 1.
-- ORDER SEPARATOR LINES (most important - do this FIRST, before reading any item): The owner draws a horizontal PEN line after EVERY order. That hand-drawn line means "this order ends here". All item lines above it (since the previous hand-drawn line) are ONE bill/group; the first item line below it starts the NEXT group. Number groups 1,2,3... top to bottom, increasing exactly at each hand-drawn line.
-- How to tell the owner's line from the notebook's printed ruling: printed ruling is faint light blue/grey, perfectly straight, evenly spaced, and runs across the whole page even where nothing is written - IGNORE printed ruling completely. The owner's separator is dark pen ink (same pen as the writing), often slightly slanted, wavy or uneven, drawn across the item and price columns just below the last item of an order, often with a blank gap after it. Count ONLY these dark hand-drawn lines.
-- The long arrow strokes between an item name and its price (item ----> price) are NOT separators: they sit on the same level as an item and end in an arrowhead. A separator sits BELOW an item row, spans the width, and has no item or price on its own level.
-- A hand-drawn line after the very last order does not create an extra empty group.
-- Never merge two orders into one group, even if both say "Paid" or look similar. If you can see dark hand-drawn lines on the page, the rows must NOT all have group 1. Before answering, check: group number must go up by 1 every time you cross a hand-drawn line, and separatorLines in your answer must equal the number of dark hand-drawn separator lines you counted.
-- The FAR RIGHT column, beside a group (vertically between its separator lines), holds the payment/person note for the WHOLE group. Apply it to every line in that group. Different groups usually have their own note (Paid, Paid on, a name, Bike...); if two neighbouring blocks have different right-side notes, they are definitely different groups.
-- ONLY ONE PAGE: Read only the main diary page that fills most of the photo. Completely IGNORE any other page: the partial opposite page on the left/right edge, a facing page, the next/previous page peeking in, and faint bleed-through or show-through writing from the back of the page (light, reversed or ghost text showing through the paper). Never create rows from another page, even if its writing is readable. If faint ghost text overlaps the main page, read only the dark ink written on this page.
-- Ignore page numbers, dates, and the pen/hand.
-
-PAYMENT RULES (owner's exact system):
-- "Paid" written alone = CASH received, full amount. status "cash", paidAmount = amount, paidMode "cash".
-- "Paid On", "On", "Online", "UPI", "GPay", "PhonePe", "Paytm" = ONLINE payment, full amount. status "online", paidAmount = amount, paidMode "online". Note: "Paid on" is NOT cash; the word "on" means online.
-- NO Paid/Online written = CREDIT (udhar), nothing received. status "credit", paidAmount 0. If a PERSON NAME is written (for example Sushant), person = that exact name and the credit is that person's. If no name either, person = "" and note = "No Paid written, credit. Add person name."
-- PARTIAL PAID: "Partial Paid", "Part Paid", "Half Paid", "Paid 100" where 100 is less than the group total, or similar = status "partial". paidAmount = rupees actually received for that line. If one partial amount is written for a whole group, split it across the group's lines top to bottom (earlier lines first) so the lines' paidAmount adds up to the written partial amount. "Half Paid" means paidAmount is half of amount. If partial is written but no paid amount is written, paidAmount = 0 and note = "Partial paid, paid amount not written, check". paidMode = "online" if On/Online is also written, otherwise "cash" (Paid = cash). The rest (amount - paidAmount) stays due as that person's credit, so keep the person name if written.
-- If both a name and Paid/Online appear, payment word wins for status, but still keep the person name.
-- CREDIT ACCOUNT NAMES (owner's exact short forms on the payment side - these are credit accounts, NOT unclear words, never status "check"): "F" = person "Furniture Shop". "F" with a number = that furniture shop number: "F2" = person "Furniture Shop 2", "F3" = person "Furniture Shop 3" (same pattern for any number). "Office", "Head Office" and "Lakshmi Dhule Office" all mean the same account: person "Lakshmi Dhule Office". When one of these is written and no Paid/Online is written, status "credit", paidAmount 0, person = the full account name above. Keep the exact short form you saw (for example "F3" or "Head Office") in paymentText.
-- Any other unclear word (for example "Bike") = status "check", paidAmount 0, keep the word in note. Do not guess its meaning. This is the one exception to the no-Paid = credit rule.
-
-ITEM ABBREVIATIONS (owner's exact short forms - ALWAYS expand these to the full name):
-- M = Masala. Example: "M Pasta" = "Masala Pasta", "M Maggie" = "Masala Maggie".
-- VT or V.T. = Veg Toast. Example: "VT Sandwich" = "Veg Toast Sandwich".
-- A = Adrak. Example: "A Tea" = "Adrak Tea".
-- PP or P.P. = Peri Peri. Example: "PP Fries" = "Peri Peri Fries", "PP Nachos" = "Peri Peri Nachos".
-- C = Coffee, Cold or Cheese, decided by the item after it: "C Coffee" = "Cold Coffee" (C = Cold); "C Pasta" = "Cheese Pasta", "C Fries" = "Cheese Fries", "C Maggie" = "Cheese Maggie", "C Pizza" = "Cheese Pizza", "C Burger" = "Cheese Burger", "C Nachos" = "Cheese Nachos", "C.G. Bread" = "Cheese Garlic Bread" (C = Cheese). A lone "C" with no item after it usually means Coffee, but if you are not sure keep "C" and put "C can mean Coffee, Cold or Cheese, check" in note.
-- L = Lemon. Example: "L Tea" = "Lemon Tea", "L Mojito" = "Lemon Mojito".
-- V = Veg. Example: "V Burger" = "Veg Burger", "V Pizza" = "Veg Pizza". (VT above is Veg Toast, check VT first.)
-- D = Diet Coke when it is a drink: "D" alone or "D Coke" = "Diet Coke". Do not change food names that start with D, for example "D Cheese Burger" stays as written.
-- B = Black. Example: "B Tea" = "Black Tea", "B Coffee" = "Black Coffee".
-- "Milk" alone = "Amul Kadai Milk".
-- Already-full names stay full: "Masala Pasta", "Cold Coffee", "Cheese Pasta", "Diet Coke" and similar must not be expanded again.
+- Each sale line has: LEFT circled/small number = QUANTITY of that item. MIDDLE = ITEM name (often short forms like M Pasta, VT Sandwich, A Tea, P.P. Fries, C.G. Bread, W.S. Pasta, P. Pizza - expand them using ITEM ABBREVIATIONS (owner's short-form system - ALWAYS expand these to the full menu name):
+The owner writes flavour initial(s) + category word. Confirmed by owner: M = Masala (M Pasta), VT = Veg Toast (VT Sandwich), A = Adrak (A Tea), PP = Peri Peri (PP Fries), C = Cheese before food / Cold before Coffee (C Pasta = Cheese Pasta, C Coffee = Cold Coffee, C.G. Bread = Cheese Garlic Bread), L = Lemon (L Tea), V = Veg (V Burger), D = Diet Coke, B = Black (B Tea, B Coffee), Milk = Amul Kadai Milk. Same system for the whole menu:
+- Ch = Chocolate (Ch Tea, Ch Coffee, Ch Bread, Ch Shake, Ch Ice Tea). St = Strawberry (St Mojito, St Shake, St Ice Tea). Cn = Corn (Cn Pizza, Cn Maggie) because C already means Cheese. CC Maggie = Corn Cheese Maggie. PPC Fries = Peri Peri Cheese Fries.
+- Pizza: J = Jain, VC = Veg Cheese, P = Paneer, TP = Tandoori Paneer, PB = Paneer Barbeque, SS/Spl = Star's Special. Example "P. Pizza" = Paneer Pizza, "TP Pizza" = Tandoori Paneer Pizza.
+- Sandwich: V = Veg, VT = Veg Toast, VCT = Veg Cheese Toast, VCG = Veg Cheese Grilled, TP = Tandoori Paneer.
+- Burger: V = Veg, PP = Peri Peri, Db = Double, C = Cheese, DC = D Cheese, P = Paneer.
+- Pasta: M = Masala, C = Cheese, RS = Red Sauce, WS = White Sauce, PS = Pink Sauce. Example "W.S. Pasta" = White Sauce Pasta.
+- Fries: P = Plain, C = Cheese, PP = Peri Peri, PPC = Peri Peri Cheese.
+- Bread: J = Jam, Bu = Butter, Ch = Chocolate, G = Garlic, CG = Cheese Garlic.
+- Maggie: P = Plain, M = Masala, Cn = Corn, C = Cheese, CC = Corn Cheese.
+- Nachos: P = Plain, C = Cheese, S = Salsa, PP = Peri Peri, J = Jalapeno.
+- Tea: R = Regular, A = Adrak, E = Elaichi, L = Lemon, Ch = Chocolate, G = Green.
+- Coffee: B = Black, R = Regular, Ch = Chocolate, C = Cold, ChC = Chocolate Cold, CCI / C Coffee Icecream = Cold Coffee Icecream. A lone "C" with no item after it usually means Coffee; if unsure keep "C" and note "C can mean Coffee, Cold or Cheese, check".
+- Mojito: Mi = Mint, L = Lemon, GA = Green Apple, Pe/P = Peach, St = Strawberry, BL = Blue Lagoon.
+- Ice Tea: LIT = Lemon Ice Tea, ChIT = Chocolate Ice Tea, StIT = Strawberry Ice Tea.
+- Milkshake (diary may write only "Shake"): Va = Vanilla, Ch = Chocolate, Pi/P = Pineapple, O = Oreo, Ma = Mango, KK = Kit Kat, St = Strawberry, BS = Butterscotch, Ka = Kaju.
+- Freakshake (diary may write "Freak"): O = Oreo, KK = Kitkat, Br = Brownie.
+- Dessert: HC = Hot Chocolate, Br = Brownie, CLC = Choco Lava Cake, Ch Brownie = Chocolate Brownie.
+- Add-Ons: EC = Extra Cheese, EP = Extra Paneer, EM = Extra Mushroom, Dip = Dips, KS/Ketchup = Ketchup Sachet.
+- Drinks: W = Water, Cool = Coolsberg, RB = Redbull, Coke, TU = Thumbs Up, D/DC = Diet Coke, Mon = Monster.
+- Combos: DI Combo = Dine-In Combo, BC Combo = Burger Combo, IC Combo = Icecream Combo. "PC Combo" is Pasta Combo at 299 or Pizza Combo at 499 - decide by the line price.
+- Single letters P, J, S, G, R, O, K mean different flavours in different categories (P Pizza = Paneer, P Fries = Plain, P Mojito = Peach; J Pizza = Jain, J Bread = Jam, J Nachos = Jalapeno). The category word after the letter decides. Never expand a single letter without its category word, except D = Diet Coke, W = Water and Milk = Amul Kadai Milk.
+- PRICE CHECK: menu prices (rupees) - Combo 199/299/299/499/199 (Dine-In/Burger/Pasta/Pizza/Icecream); Pizza Jain/Cheese/Corn/Veg Cheese 169, Paneer 199, Tandoori Paneer/Paneer Barbeque 249, Star's Special 299; Sandwich Veg 79, Veg Toast 89, Veg Cheese Toast 99, Veg Cheese Grilled 149, Tandoori Paneer 159; Burger Veg 69, Peri Peri 79, Double/Cheese 99, D Cheese 109, Paneer 149; Pasta Masala 79, Cheese 99, Red/White/Pink Sauce 149; Fries Plain 99, Cheese/Peri Peri 109, Peri Peri Cheese 149; Bread Jam 39, Butter 49, Chocolate 59, Garlic 89, Cheese Garlic 99; Maggie Plain 69, Masala 79, Corn 89, Cheese 99, Corn Cheese 109; Nachos Plain 69, Cheese/Salsa/Peri Peri/Jalapeno 79; Tea Regular 20, Adrak/Elaichi/Lemon 25, Chocolate 30, Green 35; Coffee Black 20, Regular 30, Chocolate 35, Cold 89, Chocolate Cold 99, Cold Coffee Icecream 149; Mojito Mint/Lemon/Green Apple/Peach/Strawberry 79, Blue Lagoon 89; Ice Tea Lemon/Chocolate/Strawberry 99; Milkshake Vanilla/Chocolate/Pineapple/Oreo/Mango/Kit Kat/Strawberry/Butterscotch 99, Kaju 149; Freakshake Oreo/Kitkat/Brownie 149; Dessert Hot Chocolate 99, Brownie/Choco Lava Cake 149, Chocolate Brownie 179; Add-Ons Extra Cheese 49, Extra Paneer/Mushroom/Dips 39, Ketchup Sachet 2; Drinks Water 15, Coke/Thumbs Up 30, Diet Coke 55, Coolsberg/Redbull 149, Monster 150; Amul Kadai Milk 30.
+- If only the category is written (for example just "Tea" or "Burger"), use amount divided by qty against the menu prices: if exactly one menu item of that category has that price, record that full name; if two or more share the price (Tea 25, Burger 99) keep the category word and note "which one, check". Discounts can change the price, so if the price matches nothing, keep the name as written and note "price not matching menu, check" - never force a name.
+- Already-full names stay full and must not be expanded again.
 
 READING RULES:
-- Expand the abbreviations above to full item names. Any OTHER short form not in that list stays EXACTLY as written, including dots; never invent a full name for it. If a word is unclear, write your best reading plus " (check)" and set status "check" unless payment is clear, then keep payment status and put "name unclear" in note.
+- Expand the abbreviations above to full item names. Any OTHER short form not in that list and not matching a menu item stays EXACTLY as written, including dots; never invent a full name for it. If a word is unclear, write your best reading plus " (check)" and set status "check" unless payment is clear, then keep payment status and put "name unclear" in note.
 - Price may be an addition like "110+15": amount must be the SUM (125) and note must keep "110 + 15".
 - Amount is a plain number, no rupee sign, no commas.
 - Do not invent lines. Do not skip a readable line. If quantity or price is truly unreadable, use qty 1 or amount 0 and explain in note, status "check".
@@ -61,10 +54,184 @@ READING RULES:
 
 Return rows in diary order, top to bottom.`;
 
+// Every menu item's diary shortcut, from the owner's confirmed system:
+// flavour initial(s) + category word (M Pasta, VT Sandwich, PP Fries,
+// A Tea). Ch = Chocolate, St = Strawberry, Cn = Corn so C stays
+// Cheese/Cold/Coffee. Keys are normalised: lower case, dots removed.
+const ITEM_SHORTCUTS = {
+  "di combo": "Dine-In Combo",
+  "dine in combo": "Dine-In Combo",
+  "bc combo": "Burger Combo",
+  "burger combo": "Burger Combo",
+  "pasta combo": "Pasta Combo",
+  "pizza combo": "Pizza Combo",
+  "ic combo": "Icecream Combo",
+  "icecream combo": "Icecream Combo",
+  "j pizza": "Jain Pizza",
+  "c pizza": "Cheese Pizza",
+  "cn pizza": "Corn Pizza",
+  "corn pizza": "Corn Pizza",
+  "vc pizza": "Veg Cheese Pizza",
+  "p pizza": "Paneer Pizza",
+  "tp pizza": "Tandoori Paneer Pizza",
+  "pb pizza": "Paneer Barbeque Pizza",
+  "ss pizza": "Star's Special Pizza",
+  "spl pizza": "Star's Special Pizza",
+  "special pizza": "Star's Special Pizza",
+  "v sandwich": "Veg Sandwich",
+  "vt sandwich": "Veg Toast Sandwich",
+  "vct sandwich": "Veg Cheese Toast Sandwich",
+  "vc toast sandwich": "Veg Cheese Toast Sandwich",
+  "vcg sandwich": "Veg Cheese Grilled Sandwich",
+  "vc grilled sandwich": "Veg Cheese Grilled Sandwich",
+  "tp sandwich": "Tandoori Paneer Sandwich",
+  "v burger": "Veg Burger",
+  "pp burger": "Peri Peri Burger",
+  "db burger": "Double Burger",
+  "double burger": "Double Burger",
+  "c burger": "Cheese Burger",
+  "dc burger": "D Cheese Burger",
+  "d cheese burger": "D Cheese Burger",
+  "p burger": "Paneer Burger",
+  "m pasta": "Masala Pasta",
+  "c pasta": "Cheese Pasta",
+  "rs pasta": "Red Sauce Pasta",
+  "ws pasta": "White Sauce Pasta",
+  "ps pasta": "Pink Sauce Pasta",
+  "p fries": "Plain Fries",
+  "c fries": "Cheese Fries",
+  "pp fries": "Peri Peri Fries",
+  "ppc fries": "Peri Peri Cheese Fries",
+  "pp cheese fries": "Peri Peri Cheese Fries",
+  "j bread": "Jam Bread",
+  "bu bread": "Butter Bread",
+  "ch bread": "Chocolate Bread",
+  "g bread": "Garlic Bread",
+  "cg bread": "Cheese Garlic Bread",
+  "p maggie": "Plain Maggie",
+  "p maggi": "Plain Maggie",
+  "m maggie": "Masala Maggie",
+  "m maggi": "Masala Maggie",
+  "cn maggie": "Corn Maggie",
+  "corn maggie": "Corn Maggie",
+  "c maggie": "Cheese Maggie",
+  "c maggi": "Cheese Maggie",
+  "cc maggie": "Corn Cheese Maggie",
+  "corn cheese maggie": "Corn Cheese Maggie",
+  "p nachos": "Plain Nachos",
+  "c nachos": "Cheese Nachos",
+  "s nachos": "Salsa Nachos",
+  "pp nachos": "Peri Peri Nachos",
+  "j nachos": "Jalapeno Nachos",
+  "r tea": "Regular Tea",
+  "a tea": "Adrak Tea",
+  "e tea": "Elaichi Tea",
+  "l tea": "Lemon Tea",
+  "ch tea": "Chocolate Tea",
+  "g tea": "Green Tea",
+  "b coffee": "Black Coffee",
+  "r coffee": "Regular Coffee",
+  "ch coffee": "Chocolate Coffee",
+  "c coffee": "Cold Coffee",
+  "chc coffee": "Chocolate Cold Coffee",
+  "ch cold coffee": "Chocolate Cold Coffee",
+  "cci": "Cold Coffee Icecream",
+  "c coffee icecream": "Cold Coffee Icecream",
+  "cold coffee icecream": "Cold Coffee Icecream",
+  "mi mojito": "Mint Mojito",
+  "mint mojito": "Mint Mojito",
+  "l mojito": "Lemon Mojito",
+  "ga mojito": "Green Apple Mojito",
+  "pe mojito": "Peach Mojito",
+  "p mojito": "Peach Mojito",
+  "st mojito": "Strawberry Mojito",
+  "bl mojito": "Blue Lagoon Mojito",
+  "l ice tea": "Lemon Ice Tea",
+  "lit": "Lemon Ice Tea",
+  "ch ice tea": "Chocolate Ice Tea",
+  "chit": "Chocolate Ice Tea",
+  "st ice tea": "Strawberry Ice Tea",
+  "stit": "Strawberry Ice Tea",
+  "va shake": "Vanilla Milkshake",
+  "va milkshake": "Vanilla Milkshake",
+  "vanilla shake": "Vanilla Milkshake",
+  "ch shake": "Chocolate Milkshake",
+  "ch milkshake": "Chocolate Milkshake",
+  "pi shake": "Pineapple Milkshake",
+  "pi milkshake": "Pineapple Milkshake",
+  "p shake": "Pineapple Milkshake",
+  "o shake": "Oreo Milkshake",
+  "o milkshake": "Oreo Milkshake",
+  "ma shake": "Mango Milkshake",
+  "ma milkshake": "Mango Milkshake",
+  "kk shake": "Kit Kat Milkshake",
+  "kk milkshake": "Kit Kat Milkshake",
+  "kitkat shake": "Kit Kat Milkshake",
+  "st shake": "Strawberry Milkshake",
+  "st milkshake": "Strawberry Milkshake",
+  "bs shake": "Butterscotch Milkshake",
+  "bs milkshake": "Butterscotch Milkshake",
+  "ka shake": "Kaju Milkshake",
+  "ka milkshake": "Kaju Milkshake",
+  "kaju shake": "Kaju Milkshake",
+  "o freakshake": "Oreo Freakshake",
+  "o freak": "Oreo Freakshake",
+  "kk freakshake": "Kitkat Freakshake",
+  "kk freak": "Kitkat Freakshake",
+  "br freakshake": "Brownie Freakshake",
+  "br freak": "Brownie Freakshake",
+  "hc": "Hot Chocolate",
+  "hot chocolate": "Hot Chocolate",
+  "br": "Brownie",
+  "brownie": "Brownie",
+  "clc": "Choco Lava Cake",
+  "choco lava": "Choco Lava Cake",
+  "choco lava cake": "Choco Lava Cake",
+  "cb dessert": "Chocolate Brownie",
+  "ch brownie": "Chocolate Brownie",
+  "chocolate brownie": "Chocolate Brownie",
+  "ec": "Extra Cheese",
+  "extra cheese": "Extra Cheese",
+  "ep": "Extra Paneer",
+  "extra paneer": "Extra Paneer",
+  "em": "Extra Mushroom",
+  "extra mushroom": "Extra Mushroom",
+  "dip": "Dips",
+  "dips": "Dips",
+  "ks": "Ketchup Sachet",
+  "ketchup": "Ketchup Sachet",
+  "ketchup sachet": "Ketchup Sachet",
+  "w": "Water",
+  "water": "Water",
+  "cool": "Coolsberg",
+  "coolsberg": "Coolsberg",
+  "rb": "Redbull",
+  "redbull": "Redbull",
+  "red bull": "Redbull",
+  "coke": "Coke",
+  "tu": "Thumbs Up",
+  "thumbs up": "Thumbs Up",
+  "thums up": "Thumbs Up",
+  "d": "Diet Coke",
+  "dc": "Diet Coke",
+  "d coke": "Diet Coke",
+  "diet coke": "Diet Coke",
+  "mon": "Monster",
+  "monster": "Monster",
+  "milk": "Amul Kadai Milk",
+  "kadai milk": "Amul Kadai Milk",
+  "kadai doodh": "Amul Kadai Milk",
+  "amul milk": "Amul Kadai Milk"
+};
+
+// Menu price per item, for category-only lines (just "Tea"/"Burger"):
+// amount/qty matching exactly one item of that category names it.
+const MENU_PRICES = [["Dine-In Combo", 199], ["Burger Combo", 299], ["Pasta Combo", 299], ["Pizza Combo", 499], ["Icecream Combo", 199], ["Jain Pizza", 169], ["Cheese Pizza", 169], ["Corn Pizza", 169], ["Veg Cheese Pizza", 169], ["Paneer Pizza", 199], ["Tandoori Paneer Pizza", 249], ["Paneer Barbeque Pizza", 249], ["Star's Special Pizza", 299], ["Veg Sandwich", 79], ["Veg Toast Sandwich", 89], ["Veg Cheese Toast Sandwich", 99], ["Veg Cheese Grilled Sandwich", 149], ["Tandoori Paneer Sandwich", 159], ["Veg Burger", 69], ["Peri Peri Burger", 79], ["Double Burger", 99], ["Cheese Burger", 99], ["D Cheese Burger", 109], ["Paneer Burger", 149], ["Masala Pasta", 79], ["Cheese Pasta", 99], ["Red Sauce Pasta", 149], ["White Sauce Pasta", 149], ["Pink Sauce Pasta", 149], ["Plain Fries", 99], ["Cheese Fries", 109], ["Peri Peri Fries", 109], ["Peri Peri Cheese Fries", 149], ["Jam Bread", 39], ["Butter Bread", 49], ["Chocolate Bread", 59], ["Garlic Bread", 89], ["Cheese Garlic Bread", 99], ["Plain Maggie", 69], ["Masala Maggie", 79], ["Corn Maggie", 89], ["Cheese Maggie", 99], ["Corn Cheese Maggie", 109], ["Plain Nachos", 69], ["Cheese Nachos", 79], ["Salsa Nachos", 79], ["Peri Peri Nachos", 79], ["Jalapeno Nachos", 79], ["Regular Tea", 20], ["Adrak Tea", 25], ["Elaichi Tea", 25], ["Lemon Tea", 25], ["Chocolate Tea", 30], ["Green Tea", 35], ["Black Coffee", 20], ["Regular Coffee", 30], ["Chocolate Coffee", 35], ["Cold Coffee", 89], ["Chocolate Cold Coffee", 99], ["Cold Coffee Icecream", 149], ["Mint Mojito", 79], ["Lemon Mojito", 79], ["Green Apple Mojito", 79], ["Peach Mojito", 79], ["Strawberry Mojito", 79], ["Blue Lagoon Mojito", 89], ["Lemon Ice Tea", 99], ["Chocolate Ice Tea", 99], ["Strawberry Ice Tea", 99], ["Vanilla Milkshake", 99], ["Chocolate Milkshake", 99], ["Pineapple Milkshake", 99], ["Oreo Milkshake", 99], ["Mango Milkshake", 99], ["Kit Kat Milkshake", 99], ["Strawberry Milkshake", 99], ["Butterscotch Milkshake", 99], ["Kaju Milkshake", 149], ["Oreo Freakshake", 149], ["Kitkat Freakshake", 149], ["Brownie Freakshake", 149], ["Hot Chocolate", 99], ["Brownie", 149], ["Choco Lava Cake", 149], ["Chocolate Brownie", 179], ["Extra Cheese", 49], ["Extra Paneer", 39], ["Extra Mushroom", 39], ["Dips", 39], ["Ketchup Sachet", 2], ["Water", 15], ["Coolsberg", 149], ["Redbull", 149], ["Coke", 30], ["Thumbs Up", 30], ["Diet Coke", 55], ["Monster", 150], ["Amul Kadai Milk", 30]];
+
 // Owner's diary abbreviations, expanded server-side too so a short form
 // from the model still records under the full name. Unknown short forms
 // (W.S. Pasta, P. Pizza) stay exactly as written - never invented.
-function expandItem(raw) {
+function expandItem(raw, amount, qty) {
   let item = String(raw || '').trim().replace(/\s+/g, ' ');
   let suffix = '';
   const checkMatch = item.match(/\s*\(check\)$/i);
@@ -76,6 +243,31 @@ function expandItem(raw) {
   const title = s => s.replace(/\b[a-z]/g, c => c.toUpperCase());
   const done = name => ({ item: name + suffix, ambiguous: '' });
   let m;
+  // Exact shortcut dictionary first (dots/spaces/case ignored):
+  // "W.S. Pasta" -> White Sauce Pasta, "P. Pizza" -> Paneer Pizza.
+  const key = item.toLowerCase().replace(/\./g, '').replace(/\s+/g, ' ').trim();
+  if (ITEM_SHORTCUTS[key]) return done(ITEM_SHORTCUTS[key]);
+  // Ambiguous alone, decided by line price: PC Combo 299 Pasta / 499
+  // Pizza; CB 99 Cheese Burger / 179 Chocolate Brownie.
+  const unit = qty > 0 && amount > 0 && amount % qty === 0 ? amount / qty : 0;
+  if (key === 'pc combo' && unit) return done(unit >= 400 ? 'Pizza Combo' : 'Pasta Combo');
+  if (key === 'cb' && unit) return done(unit >= 150 ? 'Chocolate Brownie' : 'Cheese Burger');
+  // Category only written ("Tea", "Burger"): name it only when the
+  // unit price matches exactly one menu item of that category.
+  const category = { tea:'Tea', coffee:'Coffee', pizza:'Pizza', burger:'Burger',
+    sandwich:'Sandwich', pasta:'Pasta', fries:'Fries', bread:'Bread',
+    maggie:'Maggie', maggi:'Maggie', nachos:'Nachos', mojito:'Mojito',
+    shake:'Milkshake', milkshake:'Milkshake', freakshake:'Freakshake' }[key];
+  if (category && unit) {
+    const matches = MENU_PRICES.filter(([name, price]) =>
+      price === unit && name.toLowerCase().endsWith(category.toLowerCase()));
+    if (matches.length === 1) return done(matches[0][0]);
+    if (matches.length > 1) {
+      return { item: category + suffix,
+        ambiguous: 'which ' + category + ', check (' +
+          matches.map(([name]) => name).join(' / ') + ' all ' + unit + ')' };
+    }
+  }
   if (/^milk$/i.test(item)) return done('Amul Kadai Milk');
   if (/^d(\s+coke)?$/i.test(item)) return done('Diet Coke');
   if ((m = item.match(/^vt\s+(.+)$/i))) return done('Veg Toast ' + title(m[1]));
@@ -170,8 +362,8 @@ function cleanRows(list) {
     if (paymentText && !note.toLowerCase().includes(paymentText.toLowerCase())) {
       note = note ? note + ', ' + paymentText : paymentText;
     }
-    const expanded = expandItem(r.item);
-    if (expanded.ambiguous && !note.toLowerCase().includes('coffee, cold or cheese')) {
+    const expanded = expandItem(r.item, amount, Math.min(99, Math.max(1, Math.round(+r.qty || 1))));
+    if (expanded.ambiguous && !note.toLowerCase().includes(expanded.ambiguous.toLowerCase().slice(0, 24))) {
       note = note ? note + ', ' + expanded.ambiguous : expanded.ambiguous;
     }
     return {
