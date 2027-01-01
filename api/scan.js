@@ -11,7 +11,7 @@ function rateLimited(ip) {
   return false;
 }
 
-const PROMPT = `You are reading ONE handwritten cafe sales diary page for Star's Cafe. Analyse the image in detail and return only JSON.
+const PROMPT = `You are reading ONE handwritten cafe sales diary page only. Other pages and faint bleed-through text in the photo must be ignored completely. for Star's Cafe. Analyse the image in detail and return only JSON.
 
 DIARY LAYOUT (very important):
 - Each sale line has: LEFT circled/small number = QUANTITY of that item. MIDDLE = ITEM name (often short forms like M Pasta, VT Sandwich, A Tea, P.P. Fries, C.G. Bread, W.S. Pasta, P. Pizza - expand them using ITEM ABBREVIATIONS below). Then an arrow, then RIGHT number = TOTAL PRICE in rupees for that whole line (not per piece). Example: circled 3, Coke, arrow 90 means qty 3, item Coke, amount 90.
@@ -22,7 +22,8 @@ DIARY LAYOUT (very important):
 - A hand-drawn line after the very last order does not create an extra empty group.
 - Never merge two orders into one group, even if both say "Paid" or look similar. If you can see dark hand-drawn lines on the page, the rows must NOT all have group 1. Before answering, check: group number must go up by 1 every time you cross a hand-drawn line, and separatorLines in your answer must equal the number of dark hand-drawn separator lines you counted.
 - The FAR RIGHT column, beside a group (vertically between its separator lines), holds the payment/person note for the WHOLE group. Apply it to every line in that group. Different groups usually have their own note (Paid, Paid on, a name, Bike...); if two neighbouring blocks have different right-side notes, they are definitely different groups.
-- Ignore the partial opposite page on the left edge, page numbers, dates, and the pen/hand.
+- ONLY ONE PAGE: Read only the main diary page that fills most of the photo. Completely IGNORE any other page: the partial opposite page on the left/right edge, a facing page, the next/previous page peeking in, and faint bleed-through or show-through writing from the back of the page (light, reversed or ghost text showing through the paper). Never create rows from another page, even if its writing is readable. If faint ghost text overlaps the main page, read only the dark ink written on this page.
+- Ignore page numbers, dates, and the pen/hand.
 
 PAYMENT RULES (owner's exact system):
 - "Paid" written alone = CASH received, full amount. status "cash", paidAmount = amount, paidMode "cash".
