@@ -9,6 +9,11 @@
 <meta property="og:title" content="Star's Cafe Sales Diary">
 <meta property="og:description" content="Daily diary scan, item price records, credit accounts, and sales analysis.">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://stars-cafe-sales-tracking.vercel.app/">
+<meta property="og:image" content="https://stars-cafe-sales-tracking.vercel.app/favicon.svg">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#173d2a">
+<link rel="canonical" href="https://stars-cafe-sales-tracking.vercel.app/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
 :root{
@@ -30,7 +35,7 @@ button{white-space:nowrap;cursor:pointer}
 
 /* Top bar */
 .topbar{position:sticky;top:0;z-index:15;background:linear-gradient(135deg,#102b1e,#1f5c3d);color:#fff;padding:14px 16px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
-.topbar .brand{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:#f2d98c;font-weight:700;margin:0}
+.topbar .brand{display:block;font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:#f2d98c;font-weight:700;margin:0}
 .topbar h1{font-size:22px;margin:2px 0 0;line-height:1.15}
 .date-chip{background:rgba(255,255,255,.14);border:1px solid rgba(242,217,140,.5);color:#fff;border-radius:99px;padding:7px 12px;font-size:13px;font-weight:700}
 
@@ -44,10 +49,10 @@ main{padding:14px 14px 110px}
 /* Summary hero */
 .summary{background:linear-gradient(140deg,#173d2a,#1f5c3d);color:#fff;border-radius:22px;padding:18px;box-shadow:var(--shadow)}
 .summary .label{font-size:13px;color:#e9e2cf;margin:0}
-.summary .total{font-size:38px;font-weight:800;line-height:1.1;margin:4px 0 12px;font-variant-numeric:tabular-nums slashed-zero}
+.summary .total{font-size:34px;font-weight:800;line-height:1.1;margin:4px 0 12px;font-variant-numeric:tabular-nums slashed-zero}
 .summary .mini{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .summary .mini div{background:rgba(255,255,255,.12);border-radius:13px;padding:9px 10px}
-.summary .mini span{display:block;font-size:11px;color:#e9e2cf}
+.summary .mini span{display:block;font-size:12px;color:#e9e2cf}
 .summary .mini b{font-size:17px;font-variant-numeric:tabular-nums slashed-zero}
 
 /* Big quick buttons */
@@ -88,7 +93,7 @@ input,select{width:100%;min-height:50px;padding:11px 12px;border:1px solid #a99f
 .filebtn svg{width:24px;height:24px}
 .filebtn.disabled{opacity:.45;pointer-events:none}
 #photoInput{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
-#photoPreview{display:none;width:100%;max-height:380px;object-fit:contain;background:#111;border-radius:14px;margin-top:12px}
+#photoPreview{display:none;width:100%;aspect-ratio:3/4;max-height:380px;object-fit:contain;background:#111;border-radius:14px;margin-top:12px}
 
 .msg{min-height:22px;font-weight:700;margin:10px 0 0;font-size:14px}
 .msg.ok{color:var(--green2)}.msg.err{color:var(--red)}
@@ -121,7 +126,7 @@ input,select{width:100%;min-height:50px;padding:11px 12px;border:1px solid #a99f
 .pay-del{border:1.5px solid var(--red);background:#fff;color:var(--red);border-radius:9px;width:38px;height:38px;font-weight:800}
 .seg button{border:1.5px solid var(--line);background:#fff;border-radius:11px;padding:11px 4px;font-weight:700;font-size:14px;color:var(--muted);transition:all .15s ease}
 .seg button.on-paid,.seg button.on-cash{background:var(--green2);border-color:var(--green2);color:#fff}
-.seg button.on-online{background:#175a7a;border-color:#175a7a;color:#fff}
+.seg button.on-online{background:#8a6414;border-color:#8a6414;color:#fff}
 .seg button.on-pending{background:#fff4cf;border-color:var(--gold);color:var(--gold2)}
 .seg button.on-check{background:#fdecec;border-color:var(--red);color:var(--red)}
 .row-bottom{display:flex;gap:9px;margin-top:10px}
@@ -197,7 +202,7 @@ main{padding:18px 16px 104px}
 .person-card .small{margin-top:2px}
 .person-card .amt{font-size:19px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums slashed-zero}
 
-.wa-btn{display:block;text-align:center;text-decoration:none;background:#1f7a3d;color:#fff;border-radius:12px;padding:13px 12px;font-weight:800;margin-top:10px}
+.wa-btn{display:block;width:100%;border:0;text-align:center;text-decoration:none;background:#1f5c3d;color:#fff;border-radius:12px;padding:13px 12px;font-weight:800;margin-top:10px}
 .wa-btn:active{transform:scale(.98)}
 .people-chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .people-chips span{background:#fff;border:1px solid var(--line);border-radius:99px;padding:8px 8px 8px 13px;font-weight:700;font-size:14px;display:inline-flex;gap:8px;align-items:center}
@@ -207,7 +212,7 @@ main{padding:18px 16px 104px}
 
 /* Items: compact list format */
 #rows{margin-top:12px;border-top:2px solid var(--green);border-bottom:1px solid var(--line)}
-.list-head{display:grid;grid-template-columns:80px 1fr 74px 30px;gap:7px;align-items:center;padding:9px 2px 6px;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:800}
+.list-head{display:grid;grid-template-columns:80px 1fr 74px 30px;gap:7px;align-items:center;padding:9px 2px 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:800}
 .list-head .amount-head{text-align:right;padding-right:6px}
 .item-row{padding:10px 2px 11px;border-top:1px solid #eee2c6;background:transparent}
 .item-row:first-child{border-top:0}
@@ -233,6 +238,14 @@ main{padding:18px 16px 104px}
   .list-head,.item-main{grid-template-columns:88px 1fr 78px 32px;gap:5px}
   .item-main .stepper button{width:27px}
 }
+
+.sample-chip{display:inline-block;background:#c79a2e;color:#201703;border-radius:99px;padding:4px 10px;font-size:12px;font-weight:800;margin-left:8px;vertical-align:middle}
+.brand-btn{background:none;border:0;color:inherit;text-align:left;padding:0;cursor:pointer}
+.quick-add{display:grid;grid-template-columns:64px 1fr 92px;gap:8px;margin-top:10px}
+.quick-add input{min-height:50px}
+@media(max-width:380px){.quick-add{grid-template-columns:56px 1fr 82px}}
+.site-foot{text-align:center;padding:4px 16px 18px;font-size:13px;color:var(--muted)}
+.site-foot a{color:var(--green2);font-weight:700}
 </style>
 </head>
 <body>
@@ -240,10 +253,10 @@ main{padding:18px 16px 104px}
 
 <div class="phone">
   <header class="topbar">
-    <div>
-      <p class="brand">Star's Cafe</p>
+    <button class="brand-btn" type="button" data-goto="home" aria-label="Star's Cafe Sales Diary, go to home">
+      <span class="brand">Star's Cafe</span>
       <h1>Sales Diary</h1>
-    </div>
+    </button>
     <span class="date-chip" id="dateChip">Today</span>
   </header>
 
@@ -251,7 +264,7 @@ main{padding:18px 16px 104px}
     <!-- HOME -->
     <section class="view active" id="view-home" aria-label="Home">
       <div class="summary">
-        <p class="label">Today's total sales</p>
+        <p class="label">Today's total sales<span class="sample-chip" id="sampleChip">Sample data</span></p>
         <p class="total" id="sumTotal">₹0</p>
         <div class="mini">
           <div><span>Bills</span><b id="sumBills">0</b></div>
@@ -317,9 +330,16 @@ main{padding:18px 16px 104px}
         <div class="notice" id="sampleNotice"><b>Sample:</b> Check every name before saving.</div>
         <label for="searchInput">Item search</label>
         <input id="searchInput" type="search" placeholder="Item or person name">
+        <h3>Add an item quickly</h3>
+        <div class="quick-add">
+          <input id="quickQty" type="number" min="1" value="1" inputMode="numeric" aria-label="Quantity">
+          <input id="quickItem" placeholder="Item name" aria-label="Quick item name">
+          <input id="quickAmount" type="number" min="0" inputMode="numeric" placeholder="Price" aria-label="Quick item price rupees">
+        </div>
+        <button class="btn goldbtn" id="quickAddBtn" type="button" style="margin-top:10px">Add Item</button>
         <div class="list-head" aria-hidden="true"><span>Qty</span><span>Item</span><span class="amount-head">Amount</span><span></span></div>
         <div id="rows"></div>
-        <p class="small" id="emptyRows" hidden>No item found. Clear the search or add a new item.</p>
+        <div id="emptyRows" hidden><p class="small">No item found.</p><button class="btn light" id="clearSearchBtn" type="button">Clear Search</button></div>
         <div class="btn-row">
           <button class="btn light" id="addRowBtn" type="button">+ Add Item</button>
           <button class="btn light" id="addGroupBtn" type="button">+ New Bill</button>
@@ -347,8 +367,8 @@ main{padding:18px 16px 104px}
         <h3>Add a credit person</h3>
         <p class="small">Add the name once. Then select that name on any item and tap Credit. The record will stay under that person.</p>
         <div class="credit-form">
-          <input id="creditName" placeholder="Person name" aria-label="Credit person name">
-          <input id="creditPhone" type="tel" inputMode="numeric" placeholder="WhatsApp number" aria-label="WhatsApp number">
+          <div><label for="creditName">Person name</label><input id="creditName" placeholder="Person name" aria-label="Credit person name">
+          </div><div><label for="creditPhone">WhatsApp number</label><input id="creditPhone" type="tel" inputMode="numeric" placeholder="WhatsApp number" aria-label="WhatsApp number"></div>
         </div>
         <button class="btn goldbtn" id="addPersonBtn" type="button" style="margin-top:10px">Add Person</button>
         <div class="people-chips" id="peopleChips"></div>
@@ -358,7 +378,7 @@ main{padding:18px 16px 104px}
         <input id="payPerson" list="personNames" placeholder="Person name">
         <datalist id="personNames"></datalist>
         <div class="pay-row">
-          <input id="payAmount" type="number" min="0" inputMode="numeric" placeholder="₹ Payment received" aria-label="Payment amount rupees">
+          <label for="payAmount">Payment received (rupees)</label><input id="payAmount" type="number" min="0" inputMode="numeric" placeholder="₹ Payment received" aria-label="Payment amount rupees">
           <button class="btn goldbtn" id="payAddBtn" type="button">Add Payment</button>
         </div>
         <div class="pay-list" id="payList"></div>
@@ -396,6 +416,11 @@ main{padding:18px 16px 104px}
       </p>
     </section>
   </main>
+  <footer class="site-foot">
+    <a href="privacy.html">Privacy Policy</a> &nbsp;·&nbsp; <a href="terms.html">Terms</a><br>
+    <a href="tel:+919326222019">+91 93262 22019</a> &nbsp;·&nbsp; <a href="mailto:starscafe424@gmail.com">starscafe424@gmail.com</a><br>
+    © 2027 Star's Cafe · Private sales diary
+  </footer>
 
   <nav class="bottomnav" aria-label="Main">
     <button class="navbtn active" type="button" data-view="home">
@@ -433,6 +458,8 @@ const sampleRows = [
   {group:7,qty:1,item:'Water',amount:10,status:'online',note:'Paid On',person:''}
 ];
 let rows = structuredClone(sampleRows);
+let sampleLoaded = true;
+function setSample(on){ sampleLoaded=on; const c=document.getElementById('sampleChip'); if(c) c.hidden=!on; const n=document.getElementById('sampleNotice'); if(n) n.hidden=!on; }
 const $ = id => document.getElementById(id);
 const money = n => '₹' + Math.round(n).toLocaleString('en-IN');
 const storageKey = 'starsCafeSalesDiaryV1';
@@ -467,7 +494,7 @@ $('saleDate').addEventListener('change',()=>{
 /* Bottom nav + quick buttons */
 function showView(name){
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+name));
-  document.querySelectorAll('.navbtn').forEach(b=>b.classList.toggle('active',b.dataset.view===name));
+  document.querySelectorAll('.navbtn').forEach(b=>{const on=b.dataset.view===name;b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   window.scrollTo({top:0,behavior:reduceMotion?'auto':'smooth'});
 }
 document.querySelectorAll('.navbtn').forEach(b=>b.onclick=()=>showView(b.dataset.view));
@@ -537,10 +564,10 @@ function renderRows(){
     const seg=document.createElement('div'); seg.className='seg';
     [['cash','Cash'],['online','Online'],['credit','Credit'],['check','Check']].forEach(([value,text])=>{
       const b=document.createElement('button'); b.type='button'; b.textContent=text;
-      if(normStatus(row.status)===value) b.className='on-'+value;
+      if(normStatus(row.status)===value) b.className='on-'+value; b.setAttribute('aria-pressed', normStatus(row.status)===value ? 'true':'false');
       b.onclick=()=>{
         row.status=value;
-        seg.querySelectorAll('button').forEach(x=>x.className='');
+        seg.querySelectorAll('button').forEach(x=>{x.className='';x.setAttribute('aria-pressed','false');}); b.setAttribute('aria-pressed','true');
         b.className='on-'+value;
         renderAnalysis();
       };
@@ -668,14 +695,12 @@ function renderCredit(byPerson){
     sub.textContent='Previous credit '+money(u.previous)+' · Credit today '+money(u.today)+' · Payments received '+money(u.payment);
     card.append(top,sub);
     if(u.balance>0){
-      const wa=document.createElement('a'); wa.className='wa-btn'; wa.target='_blank'; wa.rel='noopener';
+      const wa=document.createElement('button'); wa.type='button'; wa.className='wa-btn';
       wa.textContent='WhatsApp Reminder';
       const msg='Hello '+u.name+', this is Star\'s Cafe. Your credit balance is '+money(u.balance)+'. Please pay when possible. Thank you.';
       const phone=phoneFor(u.name);
-      wa.href=phone ? 'https://wa.me/'+phone+'?text='+encodeURIComponent(msg) : '#';
       wa.onclick=e=>{
-        if(phone) return;
-        e.preventDefault();
+        if(phone){ window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(msg),'_blank','noopener'); return; }
         const entered=prompt('WhatsApp number for '+u.name+' (10 digits)');
         const cleaned=cleanPhone(entered);
         if(cleaned.length<12){ setMsg('personMsg','Write a correct 10 digit WhatsApp number.',false); return; }
@@ -735,7 +760,7 @@ function renderHistory(){
     load.onclick=()=>{
       rows=structuredClone(saved[date].rows||[]); $('saleDate').value=date;
       $('saleDate').dispatchEvent(new Event('change'));
-      $('sampleNotice').hidden=true; renderRows(); renderAnalysis(); showView('items');
+      setSample(false); renderRows(); renderAnalysis(); showView('items');
       setMsg('rowMsg','Record opened for '+date+'.');
     };
     row.append(left,load); holder.append(row);
@@ -773,8 +798,8 @@ function saveDay(msgId){
   if(saved[date] && !confirm('A record already exists for '+date+'. Save over it?')) return;
   saved[date]={savedAt:new Date().toISOString(),rows:structuredClone(clean)};
   localStorage.setItem(storageKey,JSON.stringify(saved));
-  rows=structuredClone(clean); $('sampleNotice').hidden=true;
-  renderRows(); renderAnalysis(); renderHistory();
+  rows=structuredClone(clean); setSample(false);
+  renderRows(); renderAnalysis(); renderHistory(); setSample(true);
   setMsg(msgId,'Saved. Total for '+date+': '+money(totals(clean).total)+'.');
 }
 
@@ -803,12 +828,12 @@ function photoToJpeg(file){
   return new Promise((resolve,reject)=>{
     const url=URL.createObjectURL(file); const img=new Image();
     img.onload=()=>{
-      const scale=Math.min(1,1800/Math.max(img.naturalWidth,img.naturalHeight));
+      const scale=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));
       const canvas=document.createElement('canvas');
       canvas.width=Math.round(img.naturalWidth*scale); canvas.height=Math.round(img.naturalHeight*scale);
       canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
       URL.revokeObjectURL(url);
-      resolve(canvas.toDataURL('image/jpeg',0.88).split(',')[1]);
+      resolve(canvas.toDataURL('image/jpeg',0.85).split(',')[1]);
     };
     img.onerror=()=>{URL.revokeObjectURL(url); reject(new Error('Photo could not be read.'));};
     img.src=url;
@@ -848,10 +873,17 @@ $('scanBtn').onclick=async()=>{
     if(!res.ok) throw new Error(data.error||'Scan failed. Try a clear, straight photo.');
     const scanned=cleanScanRows(data.rows);
     if(!scanned.length) throw new Error('No items could be read. Take a clear, straight photo in good light.');
-    rows=scanned; $('sampleNotice').hidden=true; $('searchInput').value='';
+    if(!sampleLoaded && rows.some(r=>r.item.trim() && +r.amount>0) && confirm('Add this page to today\'s items? Tap Cancel to replace today\'s items with this page only.')){
+      const offset=Math.max(...rows.map(r=>r.group));
+      scanned.forEach(r=>r.group+=offset);
+      rows=rows.concat(scanned);
+    } else {
+      rows=scanned;
+    }
+    setSample(false); $('searchInput').value='';
     renderRows(); renderAnalysis(); showView('items');
     const t=totals(rows);
-    setMsg('rowMsg','Scan done: '+t.bills+' bills, '+t.qty+' quantity, total '+money(t.total)+'. Check every line, then Save Day.');
+    setMsg('rowMsg','Scan done: '+t.bills+' bills, '+t.qty+' quantity, total '+money(t.total)+'. Check every line, then Save Day.'+((data.warnings&&data.warnings.length)?' Please check: '+data.warnings.join('; '):''));
   }catch(err){
     setMsg('scanMsg',err.message||'Scan failed.',false);
   }finally{
@@ -859,12 +891,24 @@ $('scanBtn').onclick=async()=>{
   }
 };
 $('sampleBtn').onclick=()=>{
-  rows=structuredClone(sampleRows); $('sampleNotice').hidden=false; $('searchInput').value='';
+  rows=structuredClone(sampleRows); setSample(true); $('searchInput').value='';
   renderRows(); renderAnalysis(); showView('items');
   setMsg('rowMsg','Sample result loaded. Check every line.');
 };
 let searchTimer;
-$('searchInput').addEventListener('input',()=>{clearTimeout(searchTimer); searchTimer=setTimeout(renderRows,150);});
+$('searchInput').addEventListener('input',()=>{clearTimeout(searchTimer); searchTimer=setTimeout(renderRows,180);});
+$('clearSearchBtn').onclick=()=>{ $('searchInput').value=''; renderRows(); setMsg('rowMsg','Search cleared.'); };
+$('quickAddBtn').onclick=()=>{
+  const item=$('quickItem').value.trim(); const amount=Math.max(0,+$('quickAmount').value||0);
+  const qty=Math.max(1,Math.round(+$('quickQty').value||1));
+  if(!item){setMsg('rowMsg','Write the item name first.',false);return;}
+  if(!amount){setMsg('rowMsg','Write the item price.',false);return;}
+  const group=rows.length && !sampleLoaded ? Math.max(...rows.map(r=>r.group)) : 1;
+  if(sampleLoaded){ rows=[]; setSample(false); }
+  rows.push({group,qty,item,amount,status:'check',note:'',person:''});
+  $('quickItem').value=''; $('quickAmount').value=''; $('quickQty').value='1'; $('searchInput').value='';
+  renderRows(); renderAnalysis(); setMsg('rowMsg',item+' added. Choose Cash, Online or Credit below.');
+};
 $('addRowBtn').onclick=()=>{
   const group=rows.length?Math.max(...rows.map(r=>r.group)):1;
   rows.push({group,qty:1,item:'',amount:0,status:'check',note:'',person:''});
@@ -902,11 +946,11 @@ $('addPersonBtn').onclick=()=>{
 $('clearRowsBtn').onclick=()=>{
   if(!confirm('Clear today items and start a new day? Saved days and credit people will stay.')) return;
   rows=[{group:1,qty:1,item:'',amount:0,status:'check',note:'',person:''}];
-  $('sampleNotice').hidden=true; $('searchInput').value='';
+  setSample(false); $('searchInput').value='';
   renderRows(); renderAnalysis(); setMsg('rowMsg','New day started. Add items or scan the diary.');
 };
 $('csvBtn').onclick=()=>{
-  const esc=v=>'"'+String(v??'').replaceAll('"','""')+'"';
+  const esc=v=>{let t=String(v??''); if(/^[=+\-@\t\r]/.test(t)) t="'"+t; return '"'+t.replaceAll('"','""')+'"';};
   const lines=[['Date','Bill','Person','Qty','Item','Amount','Payment','Note'].join(',')];
   rows.forEach(r=>lines.push([$('saleDate').value,r.group,r.person||'',r.qty,r.item,r.amount,normStatus(r.status),r.note].map(esc).join(',')));
   download('stars-cafe-sales-'+($('saleDate').value||'preview')+'.csv',lines.join('\n'),'text/csv');
@@ -918,7 +962,7 @@ $('backupBtn').onclick=()=>{
 };
 $('deleteAllBtn').onclick=()=>{
   if(confirm('Delete all saved data? This cannot be undone.')){
-    localStorage.removeItem(storageKey); localStorage.removeItem(payKey); localStorage.removeItem(oldPayKey); localStorage.removeItem(peopleKey); renderHistory(); renderAnalysis(); setMsg('historyMsg','Saved data deleted.');
+    localStorage.removeItem(storageKey); localStorage.removeItem(payKey); localStorage.removeItem(oldPayKey); localStorage.removeItem(peopleKey); localStorage.removeItem('starsCafeScanPin'); renderHistory(); renderAnalysis(); setMsg('historyMsg','Saved data deleted.');
   }
 };
 

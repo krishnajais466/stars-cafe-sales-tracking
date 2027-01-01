@@ -76,8 +76,12 @@ export default async function handler(req, res) {
 
   const origin = req.headers.origin || '';
   const host = req.headers.host || '';
-  if (origin && host && !origin.endsWith('//' + host)) {
-    return res.status(403).json({ error: 'Scan is allowed only from this website.' });
+  if (origin && host) {
+    let originHost = '';
+    try { originHost = new URL(origin).host; } catch { originHost = ''; }
+    if (originHost !== host) {
+      return res.status(403).json({ error: 'Scan is allowed only from this website.' });
+    }
   }
   const ip = String(req.headers['x-forwarded-for'] || 'unknown').split(',')[0].trim();
   if (rateLimited(ip)) return res.status(429).json({ error: 'Too many scans. Wait 10 minutes and try again.' });
@@ -87,19 +91,22 @@ export default async function handler(req, res) {
   if (!apiKey || !scanPin) {
     return res.status(503).json({ error: 'Scan setup is not complete. Add GEMINI_API_KEY and SCAN_PIN in Vercel Environment Variables, then redeploy.' });
   }
-  if (req.headers['x-scan-pin'] !== scanPin) {
+  const givenPin = String(req.headers['x-scan-pin'] || '');
+  let pinOk = givenPin.length === scanPin.length;
+  if (pinOk) { let diff = 0; for (let i = 0; i < scanPin.length; i++) diff |= givenPin.charCodeAt(i) ^ scanPin.charCodeAt(i); pinOk = diff === 0; }
+  if (!pinOk) {
     return res.status(401).json({ error: 'Wrong scan PIN.' });
   }
 
   const { image, mimeType } = req.body || {};
-  if (!image || typeof image !== 'string' || image.length > 6_000_000) {
+  if (!image || typeof image !== 'string' || image.length > 6_000_000 || !/^[A-Za-z0-9+/=\s]+$/.test(image)) {
     return res.status(400).json({ error: 'Photo is missing or too large.' });
   }
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(mimeType)) {
     return res.status(400).json({ error: 'Only JPG, PNG or WebP photos are allowed.' });
   }
 
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const model = /^[a-z0-9.-]+$/i.test(process.env.GEMINI_MODEL || '') ? process.env.GEMINI_MODEL : 'gemini-2.5-flash';
   const body = {
     contents: [{
       parts: [
@@ -158,5 +165,5 @@ export default async function handler(req, res) {
   }
   const rows = cleanRows(parsed.rows);
   if (!rows.length) return res.status(422).json({ error: 'No items could be read. Take a clear, straight photo in good light.' });
-  return res.status(200).json({ rows, warnings: Array.isArray(parsed.warnings) ? parsed.warnings.slice(0, 10) : [] });
+  return res.status(200).json({ rows, warnings: Array.isArray(parsed.warnings) ? parsed.warnings.slice(0, 10).map(w => String(w).slice(0, 160)) : [] });
 }
