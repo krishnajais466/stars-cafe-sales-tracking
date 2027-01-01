@@ -106,12 +106,19 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Only JPG, PNG or WebP photos are allowed.' });
   }
 
-  const model = /^[a-z0-9.-]+$/i.test(process.env.GEMINI_MODEL || '') ? process.env.GEMINI_MODEL : 'gemini-2.5-flash';
+  // gemini-2.5-flash is retired for new keys (Google returns 404).
+  // Default to the free-tier model already proven on BillBaato, with
+  // fallbacks if Google retires a model again. GEMINI_MODEL overrides.
+  const models = /^[a-z0-9.-]+$/i.test(process.env.GEMINI_MODEL || '')
+    ? [process.env.GEMINI_MODEL]
+    : ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash'];
   const body = {
     contents: [{
       parts: [
         { text: PROMPT },
-        { inline_data: { mime_type: mimeType, data: image } }
+        // Gemini expects camelCase inlineData / mimeType. Snake_case is
+        // dropped by Google, so the photo would never reach the model.
+        { inlineData: { mimeType, data: image } }
       ]
     }],
     generationConfig: {
@@ -144,18 +151,32 @@ export default async function handler(req, res) {
     }
   };
 
-  let gemini;
-  try {
-    gemini = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify(body)
-    });
-  } catch {
-    return res.status(502).json({ error: 'Scan service could not be reached. Try again.' });
+  let gemini = null;
+  let lastStatus = 0;
+  let lastDetail = '';
+  for (const model of models) {
+    try {
+      gemini = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify(body)
+      });
+    } catch {
+      return res.status(502).json({ error: 'Scan service could not be reached. Try again.' });
+    }
+    if (gemini.ok) break;
+    lastStatus = gemini.status;
+    const errData = await gemini.json().catch(() => null);
+    lastDetail = String(errData?.error?.message || '').slice(0, 200);
+    // 404 = model retired/not available for this key, 429 = that model's
+    // quota is full. Either way the next model may work. Other errors
+    // (bad key, bad photo) will fail the same on every model, so stop.
+    if (gemini.status !== 404 && gemini.status !== 429) break;
+    gemini = null;
   }
-  if (!gemini.ok) {
-    return res.status(502).json({ error: 'Scan service error (' + gemini.status + '). Check the API key and quota in Google AI Studio.' });
+  if (!gemini || !gemini.ok) {
+    const detail = lastDetail ? ' ' + lastDetail : '';
+    return res.status(502).json({ error: 'Scan service error (' + lastStatus + ').' + detail + ' Check the API key and quota in Google AI Studio.' });
   }
   const data = await gemini.json().catch(() => null);
   const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
