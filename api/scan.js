@@ -551,20 +551,38 @@ export default async function handler(req, res) {
     }
   });
 
+  // Hard deadline for one page. Without it, model fallbacks plus the
+  // unreadable/merged retries could stack up and the phone sat on
+  // "Scanning page 2 of 4" with no end. Every Gemini call gets a
+  // timeout, and retries only run while enough time is left.
+  const deadlineAt = Date.now() + 50000;
+  const msLeft = () => deadlineAt - Date.now();
+
   const runScan = async extraText => {
   let gemini = null;
   let lastStatus = 0;
   let lastDetail = '';
   for (const model of models) {
+    if (msLeft() < 8000) {
+      return { error: 'This page took too long to scan. Scan this page again.', timeout: true };
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), Math.min(25000, msLeft() - 2000));
     try {
       gemini = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-        body: JSON.stringify(makeBody(extraText))
+        body: JSON.stringify(makeBody(extraText)),
+        signal: controller.signal
       });
-    } catch {
+    } catch (err) {
+      clearTimeout(timer);
+      if (err && err.name === 'AbortError') {
+        return { error: 'This page took too long to scan. Scan this page again.', timeout: true };
+      }
       return { error: 'Scan service could not be reached. Try again.' };
     }
+    clearTimeout(timer);
     if (gemini.ok) break;
     lastStatus = gemini.status;
     const errData = await gemini.json().catch(() => null);
@@ -593,10 +611,13 @@ export default async function handler(req, res) {
   };
 
   let first = await runScan('');
-  if (first.error === 'unreadable' || (!first.error && !cleanRows(first.parsed.rows).length)) {
+  if ((first.error === 'unreadable' || (!first.error && !cleanRows(first.parsed.rows).length)) && msLeft() > 15000) {
     const retry = await runScan('\n\nIMPORTANT: The photo IS a handwritten cafe diary page. Read the main page only, top to bottom, and return every sale line you can see, even if a word is unclear (mark it check). Do not return an empty rows list when handwriting is visible.');
     if (!retry.error && cleanRows(retry.parsed.rows).length) first = retry;
     else if (first.error) first = retry.error && retry.error !== 'unreadable' ? retry : { error: 'Scan result could not be read. Take a clear, straight photo and try again.' };
+  }
+  if (first.error === 'unreadable') {
+    return res.status(502).json({ error: 'Scan result could not be read. Take a clear, straight photo and try again.' });
   }
   if (first.error) return res.status(502).json({ error: first.error });
   let parsed = first.parsed;
@@ -605,7 +626,10 @@ export default async function handler(req, res) {
   // If orders look merged (hand-drawn lines missed), read the page once
   // more with a direct correction, and keep whichever result separates
   // the orders better.
-  if (groupsLookMerged(rows, Math.max(0, Math.round(+parsed.separatorLines || 0)))) {
+  // Only spend a second reading when there is clearly time for it;
+  // otherwise return the first result with the check warning below
+  // instead of making the phone wait.
+  if (groupsLookMerged(rows, Math.max(0, Math.round(+parsed.separatorLines || 0))) && msLeft() > 20000) {
     const retry = await runScan('\n\nCORRECTION: A previous reading of this same photo merged separate orders into one group. Look again ONLY for the dark hand-drawn horizontal pen lines the owner drew after every order (not the faint printed notebook ruling, not the item-to-price arrows). Count them, set separatorLines to that count, and start a new group number after each such line. Each block between two hand-drawn lines is its own order with its own right-side payment note.');
     if (!retry.error) {
       const retryRows = renumberGroups(cleanRows(retry.parsed.rows));

@@ -326,6 +326,22 @@ main{padding:18px 16px 104px}
   .add-pages .filebtn-row{grid-template-columns:1fr}
   .add-pages .btn{min-height:52px}
 }
+
+/* Scan PIN + mode: inline controls, no popup typing screen */
+.pin-box{margin-top:14px;background:#fff;border:1.5px solid var(--line);border-radius:15px;padding:13px}
+.pin-box label{margin-top:0}
+.pin-box input{letter-spacing:.14em;font-weight:800}
+.scan-mode{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
+.scan-mode button{border:2px solid var(--line);background:#fff;color:var(--muted);border-radius:13px;padding:13px 7px;font-weight:800;font-size:15px;line-height:1.25;white-space:normal}
+.scan-mode button.active{background:var(--green);border-color:var(--green);color:#fff}
+.scan-progress{display:none;margin-top:13px;background:#fff8e6;border:1.5px solid #e2c66d;border-radius:15px;padding:13px}
+.scan-progress.show{display:block}
+.scan-progress b{display:block;color:var(--green);font-size:16px}
+.scan-progress .small{margin:4px 0 0}
+.progress-track{height:13px;background:#eee4cb;border-radius:99px;overflow:hidden;margin-top:10px}
+.progress-fill{height:100%;width:0;background:linear-gradient(90deg,var(--green2),var(--gold));border-radius:99px;transition:width .35s ease}
+#cancelScanBtn{display:none;margin-top:10px}
+#cancelScanBtn.show{display:block}
 </style>
 </head>
 <body>
@@ -425,7 +441,25 @@ main{padding:18px 16px 104px}
           </div>
         </div>
 
+        <div class="pin-box">
+          <label for="scanPinInput">Owner scan PIN</label>
+          <input id="scanPinInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="Write PIN here">
+          <p class="small" id="pinHelp" style="margin:7px 0 0">Write it here on this page, no popup will open. It stays saved on this phone.</p>
+          <label>After scan</label>
+          <div class="scan-mode" role="group" aria-label="After scan, add to today or replace today">
+            <button id="scanModeAdd" type="button" class="active" aria-pressed="true">Add to Today</button>
+            <button id="scanModeReplace" type="button" aria-pressed="false">Replace Today</button>
+          </div>
+          <p class="small" style="margin:7px 0 0">Add to Today keeps old items. Replace Today removes old items and keeps only these pages.</p>
+        </div>
+
         <button class="btn goldbtn" id="scanBtn" type="button" style="margin-top:12px" disabled>Scan Diary Photo</button>
+        <div class="scan-progress" id="scanProgress" aria-live="polite">
+          <b id="scanProgressTitle">Scanning...</b>
+          <p class="small" id="scanProgressText">Please wait.</p>
+          <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="scanProgressFill"></div></div>
+        </div>
+        <button class="btn danger" id="cancelScanBtn" type="button">Cancel Scan</button>
         <button class="btn light" id="clearPhotoBtn" type="button" style="margin-top:10px">Remove Photo</button>
         <p class="msg" id="scanMsg" aria-live="polite"></p>
       </div>
@@ -1382,6 +1416,13 @@ $('clearPhotoBtn').onclick=()=>{
   renderPhotoPreview();
   setMsg('scanMsg','Photos removed.');
 };
+// A slow step must never look stuck forever. Race it against a timer;
+// the caller then falls back or moves to the next page.
+function withTimeout(promise,ms,label){
+  let timer;
+  const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label||'timeout')),ms);});
+  return Promise.race([promise,timeout]).finally(()=>clearTimeout(timer));
+}
 async function photoToJpeg(file){
   // Photos were copied into memory when chosen (copyChosenPhoto), so
   // reading them here cannot hit a gallery permission expiry.
@@ -1407,17 +1448,19 @@ async function photoToJpeg(file){
   // under the server body limit.
   const blob=new Blob([bytes],{type:mime||'image/jpeg'});
   let bmp=null;
-  try{ bmp=await createImageBitmap(blob,{imageOrientation:'from-image'}); }catch(e){}
+  // Some phone browsers hang inside createImageBitmap on a big gallery
+  // photo. Give each decode try 8 seconds only, then fall back.
+  try{ bmp=await withTimeout(createImageBitmap(blob,{imageOrientation:'from-image'}),8000,'decode-timeout'); }catch(e){}
   if(!bmp){
-    try{ bmp=await createImageBitmap(blob); }catch(e){}
+    try{ bmp=await withTimeout(createImageBitmap(blob),8000,'decode-timeout'); }catch(e){}
   }
   if(!bmp){
-    bmp=await new Promise((resolve,reject)=>{
+    bmp=await withTimeout(new Promise((resolve,reject)=>{
       const url=URL.createObjectURL(blob); const img=new Image();
       img.onload=()=>{URL.revokeObjectURL(url); resolve(img);};
       img.onerror=()=>{URL.revokeObjectURL(url); reject(new Error('decode'));};
       img.src=url;
-    }).catch(()=>null);
+    }),8000,'decode-timeout').catch(()=>null);
   }
   if(!bmp){
     // Browser still cannot decode it. JPG/PNG/WebP originals can go
@@ -1428,7 +1471,9 @@ async function photoToJpeg(file){
     throw new Error('This photo could not be opened. Remove this page with the cross button, then use Take Photo for this page.');
   }
   const w=bmp.naturalWidth||bmp.width, h=bmp.naturalHeight||bmp.height;
-  const tries=[[2000,0.85],[1700,0.8],[1400,0.75],[1100,0.7]];
+  // Smaller upload = faster scan on mobile data. 1900px still keeps
+  // handwriting and order lines clear.
+  const tries=[[1900,0.82],[1600,0.78],[1300,0.72],[1050,0.68]];
   let best='';
   for(const [maxSide,q] of tries){
     const scale=Math.min(1,maxSide/Math.max(w,h));
@@ -1438,7 +1483,7 @@ async function photoToJpeg(file){
     ctx.fillStyle='#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
     ctx.drawImage(bmp,0,0,canvas.width,canvas.height);
     best=canvas.toDataURL('image/jpeg',q).split(',')[1];
-    if(best.length<3_600_000) break;
+    if(best.length<2_800_000) break;
   }
   if(bmp.close) bmp.close();
   return {image:best,mimeType:'image/jpeg'};
@@ -1494,43 +1539,120 @@ function cleanScanRows(list,pageNumber){
     return {group:groupNo,scanPage:Math.max(1,Math.round(+pageNumber||1)),qty,item:String(r.item||'').trim().slice(0,80)||'Check item name',amount,status,paidAmount,paidMode,note,person};
   }).filter(r=>r.amount>0);
 }
+// Scan mode is chosen with inline buttons, never a popup. The old
+// prompt() PIN box + confirm() box back-to-back left the phone stuck
+// on the typing screen with the keyboard open.
+let scanAddToToday=true;
+function setScanMode(add){
+  scanAddToToday=add;
+  $('scanModeAdd').classList.toggle('active',add);
+  $('scanModeReplace').classList.toggle('active',!add);
+  $('scanModeAdd').setAttribute('aria-pressed',String(add));
+  $('scanModeReplace').setAttribute('aria-pressed',String(!add));
+}
+$('scanModeAdd').onclick=()=>setScanMode(true);
+$('scanModeReplace').onclick=()=>setScanMode(false);
+function refreshPinHelp(){
+  const saved=!!localStorage.getItem('starsCafeScanPin');
+  $('scanPinInput').placeholder=saved?'PIN saved on this phone - leave blank':'Write PIN here';
+  $('pinHelp').textContent=saved
+    ? 'PIN is saved on this phone, leave the box blank. Write a new PIN here only if it changed.'
+    : 'Write it here on this page, no popup will open. It stays saved on this phone.';
+}
+refreshPinHelp();
+$('scanPinInput').addEventListener('keydown',e=>{
+  if(e.key==='Enter'){e.preventDefault(); e.target.blur();}
+});
+
+let scanRunning=false;
+let scanCancelRequested=false;
+let scanAbort=null;
+$('cancelScanBtn').onclick=()=>{
+  if(!scanRunning) return;
+  scanCancelRequested=true;
+  $('cancelScanBtn').disabled=true;
+  $('scanProgressText').textContent='Stopping scan. Pages already finished will be kept in Items.';
+  if(scanAbort) scanAbort.abort();
+};
+
 $('scanBtn').onclick=async()=>{
+  if(scanRunning) return;
   if(!selectedPhotos.length){setMsg('scanMsg','Choose a diary photo first.',false);return;}
-  let pin=localStorage.getItem('starsCafeScanPin')||'';
+  // Close the keyboard first so the typing screen cannot stay stuck
+  // over the scan progress.
+  if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  const typedPin=$('scanPinInput').value.trim();
+  let pin=typedPin||localStorage.getItem('starsCafeScanPin')||'';
   if(!pin){
-    pin=prompt('Owner scan PIN (set by you in Vercel). It stays on this phone.')||'';
-    if(!pin){setMsg('scanMsg','Scan PIN is needed.',false);return;}
-    localStorage.setItem('starsCafeScanPin',pin);
+    setMsg('scanMsg','Write the owner scan PIN in the PIN box above, then tap Scan again.',false);
+    $('scanPinInput').scrollIntoView({behavior:reduceMotion?'auto':'smooth',block:'center'});
+    setTimeout(()=>$('scanPinInput').focus(),350);
+    return;
   }
-  // Decide once, before scanning many pages: add to today or replace.
-  let addToToday=false;
-  if(rows.some(r=>r.item.trim() && +r.amount>0)){
-    addToToday=confirm('Add these pages to today\'s items? Tap Cancel to replace today\'s items with these pages only.');
-  }
-  const btn=$('scanBtn'); const btnText=btn.textContent; btn.disabled=true;
+  if(typedPin) localStorage.setItem('starsCafeScanPin',typedPin);
+  const addToToday=scanAddToToday && rows.some(r=>r.item.trim() && +r.amount>0);
+  const totalPages=selectedPhotos.length;
+  const btn=$('scanBtn'); const btnText=btn.textContent;
+  scanRunning=true; scanCancelRequested=false;
+  btn.disabled=true;
+  $('clearPhotoBtn').disabled=true;
+  $('cancelScanBtn').disabled=false;
+  $('cancelScanBtn').classList.add('show');
+  $('scanProgress').classList.add('show');
   const allWarnings=[]; const failedPages=[]; let scannedAll=[]; let pagesDone=0;
+  let currentPage=1; const scanStartedAt=Date.now();
+  const paintProgress=()=>{
+    const secs=Math.max(0,Math.round((Date.now()-scanStartedAt)/1000));
+    $('scanProgressTitle').textContent='Scanning page '+currentPage+' of '+totalPages+'...';
+    $('scanProgressText').textContent=pagesDone+' of '+totalPages+' page(s) done - '+secs+' sec. Keep this page open. If one page takes too long it will be skipped and the next page will start. You can also tap Cancel Scan; finished pages stay in Items.';
+    $('scanProgressFill').style.width=Math.round((pagesDone/totalPages)*100)+'%';
+  };
+  paintProgress();
+  const progressTimer=setInterval(paintProgress,1000);
   try{
-    for(let i=0;i<selectedPhotos.length;i++){
-      btn.textContent='Scanning page '+(i+1)+' of '+selectedPhotos.length+'...';
-      setMsg('scanMsg','Reading page '+(i+1)+' of '+selectedPhotos.length+': quantity, item, price, credit name and payment mode...');
+    for(let i=0;i<totalPages;i++){
+      if(scanCancelRequested) break;
+      currentPage=i+1;
+      btn.textContent='Scanning page '+(i+1)+' of '+totalPages+'...';
+      setMsg('scanMsg','Reading page '+(i+1)+' of '+totalPages+': quantity, item, price, credit name and payment mode...');
+      paintProgress();
       let data=null,lastErr='';
-      // Two tries per page: a clear photo should not fail on one
-      // temporary scan-service hiccup. Wrong PIN stops everything.
-      for(let attempt=0;attempt<2&&!data;attempt++){
+      // Two tries per page for a quick failure. A timeout is NOT
+      // retried on the same page: that is what made page 2 of 4 look
+      // stuck forever. The page is marked failed and the next page
+      // starts, so the whole scan always finishes.
+      for(let attempt=0;attempt<2&&!data&&!scanCancelRequested;attempt++){
         try{
-          const photo=await photoToJpeg(selectedPhotos[i]);
-          const res=await fetch('/api/scan',{method:'POST',headers:{'Content-Type':'application/json','x-scan-pin':pin},body:JSON.stringify(photo)});
+          const photo=await withTimeout(photoToJpeg(selectedPhotos[i]),30000,'photo-timeout');
+          scanAbort=new AbortController();
+          const fetchTimer=setTimeout(()=>{if(scanAbort) scanAbort.abort();},65000);
+          let res;
+          try{
+            res=await fetch('/api/scan',{method:'POST',headers:{'Content-Type':'application/json','x-scan-pin':pin},body:JSON.stringify(photo),signal:scanAbort.signal});
+          } finally { clearTimeout(fetchTimer); }
           const body=await res.json().catch(()=>({}));
-          if(res.status===401){localStorage.removeItem('starsCafeScanPin'); throw new Error('Wrong scan PIN. Tap scan again and write the correct PIN.');}
+          if(res.status===401){
+            localStorage.removeItem('starsCafeScanPin');
+            $('scanPinInput').value=''; refreshPinHelp();
+            throw new Error('Wrong scan PIN. Write the correct PIN in the PIN box above, then tap Scan again.');
+          }
           if(!res.ok) throw new Error(body.error||('Scan failed ('+res.status+').'));
           if(!cleanScanRows(body.rows,i+1).length) throw new Error('No items could be read on this page.');
           data=body;
         }catch(err){
+          if(scanCancelRequested) break;
           if(/Wrong scan PIN/.test(err.message||'')) throw err;
-          lastErr=err.message||'Scan failed.';
+          const timedOut=err.name==='AbortError'||/timeout/i.test(err.message||'');
+          lastErr=timedOut
+            ? 'This page took too long and was skipped. Scan this page again later.'
+            : (err.message||'Scan failed.');
+          if(timedOut) break;
           if(attempt===0) setMsg('scanMsg','Page '+(i+1)+' did not read once. Trying the same page again...');
+        } finally {
+          scanAbort=null;
         }
       }
+      if(scanCancelRequested) break;
       if(!data){ failedPages.push('Page '+(i+1)+': '+lastErr); continue; }
       const scanned=cleanScanRows(data.rows,i+1); // i = page add serial
       // Each new page continues bill numbers after the pages before it.
@@ -1538,9 +1660,14 @@ $('scanBtn').onclick=async()=>{
       scanned.forEach(r=>r.group+=offset);
       scannedAll=scannedAll.concat(scanned);
       pagesDone++;
+      paintProgress();
       if(data.warnings&&data.warnings.length) allWarnings.push('Page '+(i+1)+': '+data.warnings.join('; '));
     }
+    if(scanCancelRequested && !scannedAll.length){
+      throw new Error('Scan stopped. No page had finished, so nothing was added. Tap Scan to try again.');
+    }
     if(!scannedAll.length) throw new Error(failedPages.join(' ')||'No items could be read. Take a clear, straight photo in good light.');
+    if(scanCancelRequested) allWarnings.push('Scan was stopped by you after '+pagesDone+' of '+totalPages+' page(s). Remaining pages were not scanned.');
     if(failedPages.length) allWarnings.push('These pages were not added, scan them again: '+failedPages.join(' | '));
     if(addToToday){
       const offset=Math.max(...rows.map(r=>r.group));
@@ -1550,16 +1677,23 @@ $('scanBtn').onclick=async()=>{
     } else {
       rows=scannedAll;
     }
+    $('scanPinInput').value=''; refreshPinHelp();
     $('searchInput').value='';
     renderRows(); renderAnalysis(); showView('items');
     const t=totals(rows);
     setMsg('rowMsg','Scan done: '+pagesDone+(pagesDone===1?' page':' pages')+', '+t.bills+' bills, '+t.qty+' quantity, total '+money(t.total)+'. Check every order box, then Save Day.'+(allWarnings.length?' Please check: '+allWarnings.join(' | '):''));
   }catch(err){
-    setMsg('scanMsg',(err.message||'Scan failed.')+(pagesDone?' '+pagesDone+' page(s) were read but not saved into Items. Fix the problem and scan again.':''),false);
+    setMsg('scanMsg',(err.message||'Scan failed.')+(pagesDone&&!scanCancelRequested?' '+pagesDone+' page(s) were read but not saved into Items. Fix the problem and scan again.':''),false);
   }finally{
+    clearInterval(progressTimer);
+    scanRunning=false; scanAbort=null;
+    $('scanProgress').classList.remove('show');
+    $('cancelScanBtn').classList.remove('show');
+    $('clearPhotoBtn').disabled=false;
     btn.disabled=!selectedPhotos.length; btn.textContent=btnText;
   }
 };
+
 let searchTimer;
 $('searchInput').addEventListener('input',()=>{clearTimeout(searchTimer); searchTimer=setTimeout(renderRows,180);});
 $('clearSearchBtn').onclick=()=>{ $('searchInput').value=''; renderRows(); setMsg('rowMsg','Search cleared.'); };

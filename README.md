@@ -67,3 +67,10 @@ Pattern from the owner's confirmed shortcuts: flavour initial(s) + category word
 - Chosen diary photos are copied into memory immediately, while gallery permission is fresh, so scan cannot fail later with "file could not be read / permission" errors.
 - The real photo format is detected from the file bytes, so HEIC/HEIF gallery photos with a wrong or empty type are recognised.
 - HEIC/HEIF photos are sent to the scan service as original bytes (the browser often cannot decode them; Gemini reads them directly). Their preview shows a "Diary photo added" placeholder instead of a broken image.
+
+## PIN typing screen and stuck scan fix
+
+- The owner scan PIN is now written in an inline PIN box on the Diary Scan card. No popup prompt opens, so the phone keyboard cannot stay stuck on a typing screen. Add to Today / Replace Today is also chosen with inline buttons before scanning, not a popup.
+- Every scan page has a time limit on the phone and on the server. If one page takes too long, that page is skipped with a clear message and the next page starts, so scanning can never sit stuck on "page 2 of 4" forever.
+- While scanning, a progress box shows the current page, pages done and seconds taken, with a Cancel Scan button. Cancelling keeps pages already finished in Items.
+- Photo decode on the phone also has a time limit with a fallback, and uploads are slightly smaller so pages scan faster on mobile data.
