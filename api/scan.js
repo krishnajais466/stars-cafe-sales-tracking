@@ -47,7 +47,7 @@ READING RULES:
 - Amount is a plain number, no rupee sign, no commas.
 - Do not invent lines. Do not skip a readable line. If quantity or price is truly unreadable, use qty 1 or amount 0 and explain in note, status "check".
 - person is "" unless a person name is written for that group.
-- paidAmount and paidMode follow PAYMENT RULES for every row. For cash/online paidAmount = amount. For credit/check paidAmount = 0 and paidMode = "".
+- paidAmount and paidMode follow PAYMENT RULES for every row. For cash/online paidAmount = amount. For credit/check paidAmount = 0 and paidMode = "none".
 - paymentText = the exact right-side words you saw for the group, for example "Paid", "Paid on", "Sushant", "Bike", or "".
 - note = short extra detail only, for example "110 + 15" or "name unclear". Otherwise "".
 - warnings = short list of anything unclear in the photo. Empty list if all clear.
@@ -218,7 +218,9 @@ export default async function handler(req, res) {
                 amount: { type: 'INTEGER' },
                 status: { type: 'STRING', enum: ['cash', 'online', 'credit', 'check', 'partial'] },
                 paidAmount: { type: 'INTEGER' },
-                paidMode: { type: 'STRING', enum: ['cash', 'online', ''] },
+                // Gemini rejects empty-string enum values (400). Use "none"
+                // for credit/check; cleanRows maps it back to '' internally.
+                paidMode: { type: 'STRING', enum: ['cash', 'online', 'none'] },
                 person: { type: 'STRING' },
                 paymentText: { type: 'STRING' },
                 note: { type: 'STRING' }
