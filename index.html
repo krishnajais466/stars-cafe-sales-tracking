@@ -107,7 +107,7 @@ input,select{width:100%;min-height:50px;padding:11px 12px;border:1px solid #a99f
 .amount-wrap{position:relative}
 .amount-wrap span{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-weight:800;color:var(--muted)}
 .amount-wrap input{padding-left:30px;font-weight:800;font-size:18px;min-height:52px}
-.seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-top:10px}
+.seg{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:7px;margin-top:10px}
 .seg button.on-credit{background:#7a3b12;border-color:#7a3b12;color:#fff}
 .credit-line{margin:10px 0 0;font-size:14px;color:#f2d98c;font-weight:700}
 .credit-card{border:1.5px solid #d9a05b;background:#fff8e6;border-radius:14px;padding:12px 14px;margin:9px 0}
@@ -120,7 +120,8 @@ input,select{width:100%;min-height:50px;padding:11px 12px;border:1px solid #a99f
 .pay-item:last-child{border-bottom:0}
 .pay-del{border:1.5px solid var(--red);background:#fff;color:var(--red);border-radius:9px;width:38px;height:38px;font-weight:800}
 .seg button{border:1.5px solid var(--line);background:#fff;border-radius:11px;padding:11px 4px;font-weight:700;font-size:14px;color:var(--muted);transition:all .15s ease}
-.seg button.on-paid{background:var(--green2);border-color:var(--green2);color:#fff}
+.seg button.on-paid,.seg button.on-cash{background:var(--green2);border-color:var(--green2);color:#fff}
+.seg button.on-online{background:#175a7a;border-color:#175a7a;color:#fff}
 .seg button.on-pending{background:#fff4cf;border-color:var(--gold);color:var(--gold2)}
 .seg button.on-check{background:#fdecec;border-color:var(--red);color:var(--red)}
 .row-bottom{display:flex;gap:9px;margin-top:10px}
@@ -282,7 +283,7 @@ main{padding:18px 16px 104px}
 
       <div class="card" id="scanCard">
         <h2>Diary scan</h2>
-        <div class="notice"><b>Note:</b> AI scan is not connected yet. Manual entry and sample result work now.</div>
+        <div class="notice"><b>How to read the diary:</b> Left number = quantity. Middle = item. Right = price. <b>Paid</b> = Cash. <b>Paid On / On / Online</b> = Online. A person name = Credit for that person.</div>
 
         <label for="saleDate">Sales date</label>
         <input id="saleDate" type="date">
@@ -300,8 +301,9 @@ main{padding:18px 16px 104px}
         <p class="small" id="photoHelp">Tick the permission box above first.</p>
         <img id="photoPreview" alt="Diary photo preview">
 
+        <button class="btn goldbtn" id="scanBtn" type="button" style="margin-top:12px" disabled>Scan Diary Photo</button>
         <div class="btn-row">
-          <button class="btn goldbtn" id="sampleBtn" type="button">Sample Result</button>
+          <button class="btn light" id="sampleBtn" type="button">Sample Result</button>
           <button class="btn light" id="clearPhotoBtn" type="button">Remove Photo</button>
         </div>
         <p class="msg" id="scanMsg" aria-live="polite"></p>
@@ -417,18 +419,18 @@ main{padding:18px 16px 104px}
 
 <script>
 const sampleRows = [
-  {group:1,qty:1,item:'C.G. Bread',amount:100,status:'check',note:'',person:'Sushant'},
-  {group:1,qty:1,item:'W.S. Pasta',amount:150,status:'check',note:'',person:'Sushant'},
-  {group:2,qty:3,item:'Coke',amount:90,status:'check',note:'',person:'Sushant'},
-  {group:3,qty:1,item:'P.P. Fries',amount:125,status:'check',note:'110 + 15, Paid on?',person:''},
-  {group:3,qty:1,item:'P. Pizza',amount:200,status:'check',note:'Paid on?',person:''},
-  {group:4,qty:2,item:'Tea',amount:40,status:'check',note:'Bike',person:''},
-  {group:5,qty:1,item:'A. Tea',amount:25,status:'check',note:'Paid on?',person:''},
-  {group:6,qty:3,item:'Milk',amount:90,status:'paid',note:'Paid',person:''},
-  {group:6,qty:1,item:'P. Pizza',amount:200,status:'paid',note:'Paid',person:''},
-  {group:7,qty:1,item:'V.T. Sa (check)',amount:90,status:'check',note:'Paid on?',person:''},
-  {group:7,qty:1,item:'Fries',amount:100,status:'check',note:'Paid on?',person:''},
-  {group:7,qty:1,item:'Water',amount:10,status:'check',note:'Paid on?',person:''}
+  {group:1,qty:1,item:'C.G. Bread',amount:100,status:'credit',note:'Name written: Sushant',person:'Sushant'},
+  {group:1,qty:1,item:'W.S. Pasta',amount:150,status:'credit',note:'Name written: Sushant',person:'Sushant'},
+  {group:2,qty:3,item:'Coke',amount:90,status:'credit',note:'Name written: Sushant',person:'Sushant'},
+  {group:3,qty:1,item:'P.P. Fries',amount:125,status:'online',note:'110 + 15, Paid On',person:''},
+  {group:3,qty:1,item:'P. Pizza',amount:200,status:'online',note:'Paid On',person:''},
+  {group:4,qty:2,item:'Tea',amount:40,status:'check',note:'Bike (check meaning)',person:''},
+  {group:5,qty:1,item:'A. Tea',amount:25,status:'online',note:'Paid On',person:''},
+  {group:6,qty:3,item:'Milk',amount:90,status:'cash',note:'Paid = Cash',person:''},
+  {group:6,qty:1,item:'P. Pizza',amount:200,status:'cash',note:'Paid = Cash',person:''},
+  {group:7,qty:1,item:'V.T. Sa (check)',amount:90,status:'online',note:'Paid On',person:''},
+  {group:7,qty:1,item:'Fries',amount:100,status:'online',note:'Paid On',person:''},
+  {group:7,qty:1,item:'Water',amount:10,status:'online',note:'Paid On',person:''}
 ];
 let rows = structuredClone(sampleRows);
 const $ = id => document.getElementById(id);
@@ -441,7 +443,7 @@ function savePeople(list){ localStorage.setItem(peopleKey,JSON.stringify(list));
 function cleanPhone(v){ let d=String(v||'').replace(/\D/g,''); if(d.length===10) d='91'+d; return d; }
 function phoneFor(name){ const f=loadPeople().find(x=>x.name.toLowerCase()===String(name).trim().toLowerCase()); return f?cleanPhone(f.phone):''; }
 function loadPayments(){ try{return JSON.parse(localStorage.getItem(payKey)||localStorage.getItem(oldPayKey)||'[]');}catch{return [];} }
-function normStatus(st){ return (st==='pending'||st==='udhar') ? 'credit' : st; }
+function normStatus(st){ if(st==='pending'||st==='udhar') return 'credit'; if(st==='paid') return 'cash'; return ['cash','online','credit','check'].includes(st)?st:'check'; }
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function loadSaved(){
@@ -533,9 +535,9 @@ function renderRows(){
     note.oninput=()=>{row.note=note.value;};
 
     const seg=document.createElement('div'); seg.className='seg';
-    [['paid','Paid'],['credit','Credit'],['check','Check']].forEach(([value,text])=>{
+    [['cash','Cash'],['online','Online'],['credit','Credit'],['check','Check']].forEach(([value,text])=>{
       const b=document.createElement('button'); b.type='button'; b.textContent=text;
-      if(row.status===value) b.className='on-'+value;
+      if(normStatus(row.status)===value) b.className='on-'+value;
       b.onclick=()=>{
         row.status=value;
         seg.querySelectorAll('button').forEach(x=>x.className='');
@@ -569,17 +571,17 @@ function renderAnalysis(){
   $('qtyCount').textContent=t.qty;
   $('avgBill').textContent=money(t.avg);
 
-  const statusTotals={paid:0,credit:0,check:0};
+  const statusTotals={cash:0,online:0,credit:0,check:0};
   rows.forEach(r=>{const st=normStatus(r.status); statusTotals[st]=(statusTotals[st]||0)+(+r.amount||0);});
   const pills=$('statusPills'); pills.textContent='';
-  [['Paid',statusTotals.paid],['Credit',statusTotals.credit],['Check',statusTotals.check]].forEach(([label,value])=>{
+  [['Cash',statusTotals.cash],['Online',statusTotals.online],['Credit',statusTotals.credit],['Check',statusTotals.check]].forEach(([label,value])=>{
     const pill=document.createElement('span'); pill.className='pill'; pill.textContent=label+': '+money(value); pills.append(pill);
   });
 
   const byPerson=new Map();
   rows.forEach(r=>{
     const name=(r.person||'').trim()||'No name written';
-    const old=byPerson.get(name)||{name,total:0,paid:0,credit:0,check:0,bills:new Set()};
+    const old=byPerson.get(name)||{name,total:0,cash:0,online:0,credit:0,check:0,bills:new Set()};
     old.total+=+r.amount||0; const st=normStatus(r.status); old[st]=(old[st]||0)+(+r.amount||0); old.bills.add(r.group);
     byPerson.set(name,old);
   });
@@ -589,7 +591,7 @@ function renderAnalysis(){
     const left=document.createElement('div');
     const nm=document.createElement('b'); nm.textContent=per.name;
     const sub=document.createElement('div'); sub.className='small';
-    sub.textContent=per.bills.size+' bills · Paid '+money(per.paid)+' · Credit '+money(per.credit)+' · Check '+money(per.check);
+    sub.textContent=per.bills.size+' bills · Cash '+money(per.cash)+' · Online '+money(per.online)+' · Credit '+money(per.credit)+' · Check '+money(per.check);
     left.append(nm,sub);
     const amt=document.createElement('div'); amt.className='amt'; amt.textContent=money(per.total);
     card.append(left,amt); plist.append(card);
@@ -652,7 +654,7 @@ function renderCredit(byPerson){
   const holder=$('creditList'); holder.textContent='';
   if(!list.length){
     const p=document.createElement('p'); p.className='small';
-    p.textContent='No one has a credit balance yet. Write a name on an item and tap Credit.';
+    p.textContent='No one has a credit balance yet. A name in the diary means Credit for that person.';
     holder.append(p);
   }
   list.forEach(u=>{
@@ -776,21 +778,85 @@ function saveDay(msgId){
   setMsg(msgId,'Saved. Total for '+date+': '+money(totals(clean).total)+'.');
 }
 
+let selectedPhoto=null;
 $('scanConsent').onchange=e=>{
   $('photoInput').disabled=!e.target.checked;
   $('fileBtn').classList.toggle('disabled',!e.target.checked);
-  $('photoHelp').textContent=e.target.checked?'Now take a photo. The photo will not leave this phone.':'Tick the permission box above first.';
+  $('scanBtn').disabled=!(e.target.checked && selectedPhoto);
+  $('photoHelp').textContent=e.target.checked?'Now take a clear diary photo. It goes to the secure scan server only for reading.':'Tick the permission box above first.';
 };
 $('photoInput').onchange=e=>{
   const file=e.target.files[0]; if(!file) return;
   if(!file.type.startsWith('image/')){setMsg('scanMsg','That is not a photo. Choose a diary photo.',false);return;}
   if(file.size>12*1024*1024){setMsg('scanMsg','That photo is too large. Use one under 12 MB.',false);return;}
+  selectedPhoto=file;
   const img=$('photoPreview'); img.src=URL.createObjectURL(file); img.style.display='block';
-  setMsg('scanMsg','Photo received. Scanning is not connected yet. Check the sample or add items manually.');
+  $('scanBtn').disabled=!$('scanConsent').checked;
+  setMsg('scanMsg','Photo ready. Tap Scan Diary Photo.');
 };
 $('clearPhotoBtn').onclick=()=>{
-  $('photoInput').value=''; const img=$('photoPreview'); img.removeAttribute('src'); img.style.display='none';
+  selectedPhoto=null; $('photoInput').value=''; $('scanBtn').disabled=true;
+  const img=$('photoPreview'); img.removeAttribute('src'); img.style.display='none';
   setMsg('scanMsg','Photo removed.');
+};
+function photoToJpeg(file){
+  return new Promise((resolve,reject)=>{
+    const url=URL.createObjectURL(file); const img=new Image();
+    img.onload=()=>{
+      const scale=Math.min(1,1800/Math.max(img.naturalWidth,img.naturalHeight));
+      const canvas=document.createElement('canvas');
+      canvas.width=Math.round(img.naturalWidth*scale); canvas.height=Math.round(img.naturalHeight*scale);
+      canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/jpeg',0.88).split(',')[1]);
+    };
+    img.onerror=()=>{URL.revokeObjectURL(url); reject(new Error('Photo could not be read.'));};
+    img.src=url;
+  });
+}
+function cleanScanRows(list){
+  if(!Array.isArray(list)) return [];
+  return list.slice(0,200).map((r,i)=>{
+    let status=normStatus(String(r.status||'').toLowerCase());
+    const person=String(r.person||'').trim().slice(0,60);
+    const note=String(r.note||'').trim().slice(0,120);
+    const hint=(note+' '+String(r.paymentText||'')).toLowerCase();
+    if(/paid\s*on|online|\bon\b|upi|gpay|phonepe|paytm/.test(hint)) status='online';
+    else if(/\bpaid\b|\bcash\b/.test(hint)) status='cash';
+    else if(person && status==='check') status='credit';
+    if(status==='credit' && !person) status='check';
+    const qty=Math.min(99,Math.max(1,Math.round(+r.qty||1)));
+    const amount=Math.max(0,Math.round(+r.amount||0));
+    return {group:Math.max(1,Math.round(+r.group||i+1)),qty,item:String(r.item||'').trim().slice(0,80)||'Check item name',amount,status,note,person:status==='credit'?person:person};
+  }).filter(r=>r.amount>0);
+}
+$('scanBtn').onclick=async()=>{
+  if(!selectedPhoto){setMsg('scanMsg','Choose a diary photo first.',false);return;}
+  let pin=localStorage.getItem('starsCafeScanPin')||'';
+  if(!pin){
+    pin=prompt('Owner scan PIN (set by you in Vercel). It stays on this phone.')||'';
+    if(!pin){setMsg('scanMsg','Scan PIN is needed.',false);return;}
+    localStorage.setItem('starsCafeScanPin',pin);
+  }
+  const btn=$('scanBtn'); btn.disabled=true; btn.textContent='Scanning... Please wait';
+  setMsg('scanMsg','Reading quantity, item, price, credit name and payment mode...');
+  try{
+    const image=await photoToJpeg(selectedPhoto);
+    const res=await fetch('/api/scan',{method:'POST',headers:{'Content-Type':'application/json','x-scan-pin':pin},body:JSON.stringify({image,mimeType:'image/jpeg'})});
+    const data=await res.json().catch(()=>({}));
+    if(res.status===401){localStorage.removeItem('starsCafeScanPin'); throw new Error('Wrong scan PIN. Tap scan again and write the correct PIN.');}
+    if(!res.ok) throw new Error(data.error||'Scan failed. Try a clear, straight photo.');
+    const scanned=cleanScanRows(data.rows);
+    if(!scanned.length) throw new Error('No items could be read. Take a clear, straight photo in good light.');
+    rows=scanned; $('sampleNotice').hidden=true; $('searchInput').value='';
+    renderRows(); renderAnalysis(); showView('items');
+    const t=totals(rows);
+    setMsg('rowMsg','Scan done: '+t.bills+' bills, '+t.qty+' quantity, total '+money(t.total)+'. Check every line, then Save Day.');
+  }catch(err){
+    setMsg('scanMsg',err.message||'Scan failed.',false);
+  }finally{
+    btn.disabled=!selectedPhoto; btn.textContent='Scan Diary Photo';
+  }
 };
 $('sampleBtn').onclick=()=>{
   rows=structuredClone(sampleRows); $('sampleNotice').hidden=false; $('searchInput').value='';
