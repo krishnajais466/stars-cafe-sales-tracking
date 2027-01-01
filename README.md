@@ -55,3 +55,9 @@ Pattern from the owner's confirmed shortcuts: flavour initial(s) + category word
 - The preview shows one big page with left and right arrows and a Page x of n counter, plus a 2 by 2 thumbnail grid below. Tap a thumbnail or an arrow to check any page; Remove This Page removes only the page on screen.
 - Homepage top summary shows Cash collected, Online received and Credit today for the current day, above the total credit due line, with top item today and yesterday comparison when a saved yesterday exists.
 - In Analysis, Download PDF and Send on WhatsApp options appear only after a date is selected (date picker, Today or Yesterday). Before that, a hint says to select a date first.
+
+## Serial page order
+
+- Pages scan strictly in the serial they were added (Page 1 first, then Page 2, and so on), one page at a time.
+- Items arrange in that same serial: all Page 1 bills first, then Page 2 bills, with bill numbers continuing across pages. Each order box shows its page, for example "Bill 3 · Page 2".
+- The PDF hisaab lists bills in the same serial order. Nothing is re-sorted.

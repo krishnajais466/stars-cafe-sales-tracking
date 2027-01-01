@@ -641,12 +641,14 @@ function renderRows(){
     groups.get(row.group).push({row,index});
   });
   let shown=0;
-  [...groups.entries()].sort((a,b)=>a[0]-b[0]).forEach(([group,entries])=>{
+  // Serial order: groups render in the order pages were added and
+  // scanned (Page 1 bills first, then Page 2, and so on). Do not sort.
+  [...groups.entries()].forEach(([group,entries])=>{
     shown+=entries.length;
     const allInGroup=rows.filter(r=>r.group===group);
     const box=document.createElement('div'); box.className='order-box';
     const head=document.createElement('div'); head.className='order-head';
-    const title=document.createElement('b'); title.textContent='Bill '+group+' · '+allInGroup.length+(allInGroup.length===1?' item':' items');
+    const title=document.createElement('b'); const pageNo=+((allInGroup[0]||{}).scanPage||0); title.textContent='Bill '+group+(pageNo?' · Page '+pageNo:'')+' · '+allInGroup.length+(allInGroup.length===1?' item':' items');
     const total=document.createElement('span'); total.className='order-total';
     const showTotal=()=>{ total.textContent=money(allInGroup.reduce((sum,r)=>sum+(+r.amount||0),0)); };
     showTotal();
@@ -1104,11 +1106,11 @@ function reportLines(){
   lines.push('','Order-wise hisaab:');
   const groups=new Map();
   list.forEach(r=>{ if(!groups.has(r.group)) groups.set(r.group,[]); groups.get(r.group).push(r); });
-  [...groups.entries()].sort((a,b)=>a[0]-b[0]).forEach(([group,gr])=>{
+  [...groups.entries()].forEach(([group,gr])=>{ // serial page-add order, no sort
     const gt=gr.reduce((s,r)=>s+(+r.amount||0),0);
     const person=(gr.find(r=>(r.person||'').trim())||{}).person||'';
     const status=normStatus(gr[0].status);
-    lines.push('Bill '+group+' - '+rs(gt)+' - '+status+(person?' - '+person:''));
+    const pageNo=+((gr[0]||{}).scanPage||0); lines.push('Bill '+group+(pageNo?' - Page '+pageNo:'')+' - '+rs(gt)+' - '+status+(person?' - '+person:''));
     gr.forEach(r=>lines.push('   '+r.qty+' x '+r.item+' - '+rs(r.amount)+(dueOf(r)?' (due '+rs(dueOf(r))+')':'')));
   });
   lines.push('','Generated from Star\'s Cafe Sales Diary');
@@ -1333,7 +1335,7 @@ function photoToJpeg(file){
     img.src=url;
   });
 }
-function cleanScanRows(list){
+function cleanScanRows(list,pageNumber){
   if(!Array.isArray(list)) return [];
   return list.slice(0,200).map((r,i)=>{
     let status=normStatus(String(r.status||'').toLowerCase());
@@ -1355,7 +1357,7 @@ function cleanScanRows(list){
     else if(String(r.paymentText||'').trim()){ status='check'; paidMode=''; paidAmount=0; }
     else { status='credit'; paidMode=''; paidAmount=0;
       if(!note.toLowerCase().includes('no paid written')) note=note?note+', No Paid written, credit. Add person name.':'No Paid written, credit. Add person name.'; }
-    return {group:Math.max(1,Math.round(+r.group||i+1)),qty,item:String(r.item||'').trim().slice(0,80)||'Check item name',amount,status,paidAmount,paidMode,note,person};
+    return {group:Math.max(1,Math.round(+r.group||i+1)),scanPage:Math.max(1,Math.round(+pageNumber||1)),qty,item:String(r.item||'').trim().slice(0,80)||'Check item name',amount,status,paidAmount,paidMode,note,person};
   }).filter(r=>r.amount>0);
 }
 $('scanBtn').onclick=async()=>{
@@ -1382,7 +1384,7 @@ $('scanBtn').onclick=async()=>{
       const data=await res.json().catch(()=>({}));
       if(res.status===401){localStorage.removeItem('starsCafeScanPin'); localStorage.removeItem('starsCafeLastBackupAt'); throw new Error('Wrong scan PIN. Tap scan again and write the correct PIN.');}
       if(!res.ok) throw new Error('Page '+(i+1)+': '+(data.error||'Scan failed. Try a clear, straight photo.'));
-      const scanned=cleanScanRows(data.rows);
+      const scanned=cleanScanRows(data.rows,i+1); // i = page add serial
       if(!scanned.length) throw new Error('Page '+(i+1)+': No items could be read. Take a clear, straight photo in good light.');
       // Each new page continues bill numbers after the pages before it.
       const offset=scannedAll.length?Math.max(...scannedAll.map(r=>r.group)):0;
@@ -1393,7 +1395,8 @@ $('scanBtn').onclick=async()=>{
     }
     if(addToToday){
       const offset=Math.max(...rows.map(r=>r.group));
-      scannedAll.forEach(r=>r.group+=offset);
+      const pageOffset=Math.max(0,...rows.map(r=>+r.scanPage||0));
+      scannedAll.forEach(r=>{r.group+=offset; r.scanPage=(+r.scanPage||1)+pageOffset;});
       rows=rows.concat(scannedAll);
     } else {
       rows=scannedAll;
