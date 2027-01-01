@@ -92,7 +92,9 @@ input,select{width:100%;min-height:50px;padding:11px 12px;border:1px solid #a99f
 .filebtn:active{transform:scale(.98)}
 .filebtn svg{width:24px;height:24px}
 .filebtn.disabled{opacity:.45;pointer-events:none}
-#photoInput{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.filebtn-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.filebtn-row .filebtn{margin-top:0;padding:15px 8px;font-size:15px;text-align:center}
+#cameraInput,#galleryInput{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 #photoPreview{display:none;width:100%;aspect-ratio:3/4;max-height:380px;object-fit:contain;background:#111;border-radius:14px;margin-top:12px}
 
 .msg{min-height:22px;font-weight:700;margin:10px 0 0;font-size:14px}
@@ -300,7 +302,7 @@ main{padding:18px 16px 104px}
 
       <div class="card" id="scanCard">
         <h2>Diary scan</h2>
-        <div class="notice"><b>How to read the diary:</b> Left number = quantity. Middle = item. Right = price. <b>Paid</b> = Cash. <b>Paid On / On / Online</b> = Online. <b>No Paid written</b> = Credit (a name means that person's credit). <b>Partial Paid</b> = some paid, rest due.</div>
+        <div class="notice"><b>How to read the diary:</b> Left number = quantity. Middle = item. Right = price. <b>Paid</b> = Cash. <b>Paid On / On / Online</b> = Online. <b>No Paid written</b> = Credit (a name means that person's credit). <b>Partial Paid</b> = some paid, rest due. The line you draw after every order = new bill.</div>
 
         <label for="saleDate">Sales date</label>
         <input id="saleDate" type="date">
@@ -310,11 +312,18 @@ main{padding:18px 16px 104px}
           <label for="scanConsent">The photo will go to the server for scanning. I agree.</label>
         </div>
 
-        <label class="filebtn disabled" id="fileBtn" for="photoInput">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>
-          Take Photo / Choose Photo
-        </label>
-        <input id="photoInput" type="file" accept="image/*" capture="environment" disabled>
+        <div class="filebtn-row">
+          <label class="filebtn disabled" id="cameraBtn" for="cameraInput">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>
+            Take Photo
+          </label>
+          <label class="filebtn disabled" id="galleryBtn" for="galleryInput">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+            Choose from Gallery
+          </label>
+        </div>
+        <input id="cameraInput" type="file" accept="image/*" capture="environment" disabled>
+        <input id="galleryInput" type="file" accept="image/*" disabled>
         <p class="small" id="photoHelp">Tick the permission box above first.</p>
         <img id="photoPreview" alt="Diary photo preview">
 
@@ -846,12 +855,14 @@ function saveDay(msgId){
 
 let selectedPhoto=null;
 $('scanConsent').onchange=e=>{
-  $('photoInput').disabled=!e.target.checked;
-  $('fileBtn').classList.toggle('disabled',!e.target.checked);
+  $('cameraInput').disabled=!e.target.checked;
+  $('galleryInput').disabled=!e.target.checked;
+  $('cameraBtn').classList.toggle('disabled',!e.target.checked);
+  $('galleryBtn').classList.toggle('disabled',!e.target.checked);
   $('scanBtn').disabled=!(e.target.checked && selectedPhoto);
-  $('photoHelp').textContent=e.target.checked?'Now take a clear diary photo. It goes to the secure scan server only for reading.':'Tick the permission box above first.';
+  $('photoHelp').textContent=e.target.checked?'Take a photo or choose one from the gallery. It goes to the secure scan server only for reading.':'Tick the permission box above first.';
 };
-$('photoInput').onchange=e=>{
+function onPhotoChosen(e){
   const file=e.target.files[0]; if(!file) return;
   if(!file.type.startsWith('image/')){setMsg('scanMsg','That is not a photo. Choose a diary photo.',false);return;}
   if(file.size>12*1024*1024){setMsg('scanMsg','That photo is too large. Use one under 12 MB.',false);return;}
@@ -859,9 +870,11 @@ $('photoInput').onchange=e=>{
   const img=$('photoPreview'); img.src=URL.createObjectURL(file); img.style.display='block';
   $('scanBtn').disabled=!$('scanConsent').checked;
   setMsg('scanMsg','Photo ready. Tap Scan Diary Photo.');
-};
+}
+$('cameraInput').onchange=onPhotoChosen;
+$('galleryInput').onchange=onPhotoChosen;
 $('clearPhotoBtn').onclick=()=>{
-  selectedPhoto=null; $('photoInput').value=''; $('scanBtn').disabled=true;
+  selectedPhoto=null; $('cameraInput').value=''; $('galleryInput').value=''; $('scanBtn').disabled=true;
   const img=$('photoPreview'); img.removeAttribute('src'); img.style.display='none';
   setMsg('scanMsg','Photo removed.');
 };
@@ -869,12 +882,12 @@ function photoToJpeg(file){
   return new Promise((resolve,reject)=>{
     const url=URL.createObjectURL(file); const img=new Image();
     img.onload=()=>{
-      const scale=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));
+      const scale=Math.min(1,2200/Math.max(img.naturalWidth,img.naturalHeight));
       const canvas=document.createElement('canvas');
       canvas.width=Math.round(img.naturalWidth*scale); canvas.height=Math.round(img.naturalHeight*scale);
       canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
       URL.revokeObjectURL(url);
-      resolve(canvas.toDataURL('image/jpeg',0.85).split(',')[1]);
+      resolve(canvas.toDataURL('image/jpeg',0.9).split(',')[1]);
     };
     img.onerror=()=>{URL.revokeObjectURL(url); reject(new Error('Photo could not be read.'));};
     img.src=url;

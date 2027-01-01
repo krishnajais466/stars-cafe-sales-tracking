@@ -16,8 +16,12 @@ const PROMPT = `You are reading ONE handwritten cafe sales diary page for Star's
 DIARY LAYOUT (very important):
 - Each sale line has: LEFT circled/small number = QUANTITY of that item. MIDDLE = ITEM name (often short forms like M Pasta, VT Sandwich, A Tea, P.P. Fries, C.G. Bread, W.S. Pasta, P. Pizza - expand them using ITEM ABBREVIATIONS below). Then an arrow, then RIGHT number = TOTAL PRICE in rupees for that whole line (not per piece). Example: circled 3, Coke, arrow 90 means qty 3, item Coke, amount 90.
 - If a line has no left number, quantity is 1.
-- Horizontal ruled lines separate BILLS/GROUPS. Lines between two separators belong to one bill group. Number groups 1,2,3... top to bottom.
-- The FAR RIGHT column, beside a group, holds the payment/person note for the WHOLE group. Apply it to every line in that group.
+- ORDER SEPARATOR LINES (most important - do this FIRST, before reading any item): The owner draws a horizontal PEN line after EVERY order. That hand-drawn line means "this order ends here". All item lines above it (since the previous hand-drawn line) are ONE bill/group; the first item line below it starts the NEXT group. Number groups 1,2,3... top to bottom, increasing exactly at each hand-drawn line.
+- How to tell the owner's line from the notebook's printed ruling: printed ruling is faint light blue/grey, perfectly straight, evenly spaced, and runs across the whole page even where nothing is written - IGNORE printed ruling completely. The owner's separator is dark pen ink (same pen as the writing), often slightly slanted, wavy or uneven, drawn across the item and price columns just below the last item of an order, often with a blank gap after it. Count ONLY these dark hand-drawn lines.
+- The long arrow strokes between an item name and its price (item ----> price) are NOT separators: they sit on the same level as an item and end in an arrowhead. A separator sits BELOW an item row, spans the width, and has no item or price on its own level.
+- A hand-drawn line after the very last order does not create an extra empty group.
+- Never merge two orders into one group, even if both say "Paid" or look similar. If you can see dark hand-drawn lines on the page, the rows must NOT all have group 1. Before answering, check: group number must go up by 1 every time you cross a hand-drawn line, and separatorLines in your answer must equal the number of dark hand-drawn separator lines you counted.
+- The FAR RIGHT column, beside a group (vertically between its separator lines), holds the payment/person note for the WHOLE group. Apply it to every line in that group. Different groups usually have their own note (Paid, Paid on, a name, Bike...); if two neighbouring blocks have different right-side notes, they are definitely different groups.
 - Ignore the partial opposite page on the left edge, page numbers, dates, and the pen/hand.
 
 PAYMENT RULES (owner's exact system):
@@ -50,6 +54,7 @@ READING RULES:
 - paidAmount and paidMode follow PAYMENT RULES for every row. For cash/online paidAmount = amount. For credit/check paidAmount = 0 and paidMode = "none".
 - paymentText = the exact right-side words you saw for the group, for example "Paid", "Paid on", "Sushant", "Bike", or "".
 - note = short extra detail only, for example "110 + 15" or "name unclear". Otherwise "".
+- separatorLines = how many dark hand-drawn order separator lines you counted on the page (printed ruling does not count).
 - warnings = short list of anything unclear in the photo. Empty list if all clear.
 
 Return rows in diary order, top to bottom.`;
@@ -150,6 +155,34 @@ function cleanRows(list) {
   }).filter(r => r.amount > 0);
 }
 
+// Renumber groups 1,2,3... in diary order (model may skip a number,
+// e.g. 1,1,3,3 becomes 1,1,2,2). Order of rows never changes.
+function renumberGroups(rows) {
+  const map = new Map();
+  for (const r of rows) {
+    if (!map.has(r.group)) map.set(r.group, map.size + 1);
+    r.group = map.get(r.group);
+  }
+  return rows;
+}
+
+// Evidence that orders were merged into one group: hand-drawn lines were
+// counted but every row got the same group, or one group carries two
+// different right-side payment notes.
+function groupsLookMerged(rows, separatorLines) {
+  if (rows.length < 2) return false;
+  const groups = new Set(rows.map(r => r.group));
+  if (separatorLines >= 1 && groups.size === 1) return true;
+  const notesByGroup = new Map();
+  for (const r of rows) {
+    const note = (r.paymentText || '').trim().toLowerCase();
+    if (!note) continue;
+    if (!notesByGroup.has(r.group)) notesByGroup.set(r.group, new Set());
+    notesByGroup.get(r.group).add(note);
+  }
+  return [...notesByGroup.values()].some(set => set.size > 1);
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST.' });
@@ -192,10 +225,10 @@ export default async function handler(req, res) {
   const models = /^[a-z0-9.-]+$/i.test(process.env.GEMINI_MODEL || '')
     ? [process.env.GEMINI_MODEL]
     : ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash'];
-  const body = {
+  const makeBody = extraText => ({
     contents: [{
       parts: [
-        { text: PROMPT },
+        { text: PROMPT + (extraText || '') },
         // Gemini expects camelCase inlineData / mimeType. Snake_case is
         // dropped by Google, so the photo would never reach the model.
         { inlineData: { mimeType, data: image } }
@@ -228,13 +261,15 @@ export default async function handler(req, res) {
               required: ['group', 'qty', 'item', 'amount', 'status', 'paidAmount', 'paidMode', 'person', 'paymentText', 'note']
             }
           },
+          separatorLines: { type: 'INTEGER' },
           warnings: { type: 'ARRAY', items: { type: 'STRING' } }
         },
-        required: ['rows', 'warnings']
+        required: ['rows', 'separatorLines', 'warnings']
       }
     }
-  };
+  });
 
+  const runScan = async extraText => {
   let gemini = null;
   let lastStatus = 0;
   let lastDetail = '';
@@ -243,10 +278,10 @@ export default async function handler(req, res) {
       gemini = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-        body: JSON.stringify(body)
+        body: JSON.stringify(makeBody(extraText))
       });
     } catch {
-      return res.status(502).json({ error: 'Scan service could not be reached. Try again.' });
+      return { error: 'Scan service could not be reached. Try again.' };
     }
     if (gemini.ok) break;
     lastStatus = gemini.status;
@@ -260,15 +295,41 @@ export default async function handler(req, res) {
   }
   if (!gemini || !gemini.ok) {
     const detail = lastDetail ? ' ' + lastDetail : '';
-    return res.status(502).json({ error: 'Scan service error (' + lastStatus + ').' + detail + ' Check the API key and quota in Google AI Studio.' });
+    return { error: 'Scan service error (' + lastStatus + ').' + detail + ' Check the API key and quota in Google AI Studio.' };
   }
   const data = await gemini.json().catch(() => null);
   const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
   let parsed;
   try { parsed = JSON.parse(text); } catch {
-    return res.status(502).json({ error: 'Scan result could not be read. Take a clear, straight photo and try again.' });
+    return { error: 'Scan result could not be read. Take a clear, straight photo and try again.' };
   }
-  const rows = cleanRows(parsed.rows);
+  return { parsed };
+  };
+
+  const first = await runScan('');
+  if (first.error) return res.status(502).json({ error: first.error });
+  let parsed = first.parsed;
+  let rows = renumberGroups(cleanRows(parsed.rows));
+
+  // If orders look merged (hand-drawn lines missed), read the page once
+  // more with a direct correction, and keep whichever result separates
+  // the orders better.
+  if (groupsLookMerged(rows, Math.max(0, Math.round(+parsed.separatorLines || 0)))) {
+    const retry = await runScan('\n\nCORRECTION: A previous reading of this same photo merged separate orders into one group. Look again ONLY for the dark hand-drawn horizontal pen lines the owner drew after every order (not the faint printed notebook ruling, not the item-to-price arrows). Count them, set separatorLines to that count, and start a new group number after each such line. Each block between two hand-drawn lines is its own order with its own right-side payment note.');
+    if (!retry.error) {
+      const retryRows = renumberGroups(cleanRows(retry.parsed.rows));
+      const groupCount = list => new Set(list.map(r => r.group)).size;
+      if (retryRows.length && groupCount(retryRows) > groupCount(rows)) {
+        parsed = retry.parsed;
+        rows = retryRows;
+      }
+    }
+  }
+
   if (!rows.length) return res.status(422).json({ error: 'No items could be read. Take a clear, straight photo in good light.' });
-  return res.status(200).json({ rows, warnings: Array.isArray(parsed.warnings) ? parsed.warnings.slice(0, 10).map(w => String(w).slice(0, 160)) : [] });
+  const warnings = Array.isArray(parsed.warnings) ? parsed.warnings.slice(0, 10).map(w => String(w).slice(0, 160)) : [];
+  if (groupsLookMerged(rows, Math.max(0, Math.round(+parsed.separatorLines || 0)))) {
+    warnings.push('Order lines were hard to read, check bill numbers in Items.');
+  }
+  return res.status(200).json({ rows, warnings });
 }
