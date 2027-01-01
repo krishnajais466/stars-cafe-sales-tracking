@@ -289,7 +289,10 @@ main{padding:18px 16px 104px}
 .preview-arrow[hidden]{display:none}
 .preview-count{position:absolute;left:50%;bottom:9px;transform:translateX(-50%);background:rgba(23,61,42,.9);color:#fff;border-radius:99px;padding:5px 12px;font-size:13px;font-weight:800;white-space:nowrap}
 #photoGrid{display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}
-#photoGrid figure{margin:0;cursor:pointer;border:3px solid transparent;border-radius:14px;padding:2px}
+#photoGrid figure{position:relative;margin:0;cursor:pointer;border:3px solid transparent;border-radius:14px;padding:2px}
+.page-cross{position:absolute;top:6px;right:6px;z-index:3;width:34px;height:34px;border:2px solid #fff;border-radius:50%;background:#b3261e;color:#fff;font-size:20px;font-weight:800;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 9px rgba(0,0,0,.4);cursor:pointer;padding:0}
+.page-cross:active{transform:scale(.92)}
+.preview-cross{top:9px;right:9px;width:40px;height:40px;font-size:23px}
 #photoGrid figure.active{border-color:var(--gold);background:#fff8e6}
 #photoGrid img{width:100%;aspect-ratio:4/3;object-fit:cover;background:#111;border-radius:10px;display:block}
 .add-pages{display:none;margin-top:12px;background:#fff8e6;border:1.5px dashed var(--gold);border-radius:15px;padding:12px}
@@ -407,6 +410,7 @@ main{padding:18px 16px 104px}
             <img id="photoPreview" alt="Diary photo preview">
             <button class="preview-arrow" id="previewPrev" type="button" aria-label="Previous diary page">&#8249;</button>
             <button class="preview-arrow" id="previewNext" type="button" aria-label="Next diary page">&#8250;</button>
+            <button class="page-cross preview-cross" id="previewCross" type="button" aria-label="Remove this diary page">&times;</button>
             <span class="preview-count" id="previewCount">Page 1 of 1</span>
           </div>
           <div id="photoGrid" aria-label="Selected diary photos, tap a photo to see it big"></div>
@@ -1263,7 +1267,7 @@ function renderPhotoPreview(){
   $('previewPrev').hidden=selectedPhotos.length<2;
   $('previewNext').hidden=selectedPhotos.length<2;
   // 2 by 2 thumbnail grid under the big preview; tap to jump to that page.
-  grid.textContent=''; grid.style.display=selectedPhotos.length>1?'grid':'none';
+  grid.textContent=''; grid.style.display='grid';
   selectedPhotos.forEach((file,i)=>{
     const fig=document.createElement('figure');
     if(i===previewIndex) fig.className='active';
@@ -1271,7 +1275,10 @@ function renderPhotoPreview(){
     fig.setAttribute('aria-label','Show diary page '+(i+1));
     const im=document.createElement('img'); im.src=previewUrls[i]; im.alt='Diary page '+(i+1)+' preview';
     const cap=document.createElement('figcaption'); cap.textContent='Page '+(i+1);
-    fig.append(im,cap);
+    const cross=document.createElement('button'); cross.type='button'; cross.className='page-cross'; cross.innerHTML='&times;';
+    cross.setAttribute('aria-label','Remove diary page '+(i+1));
+    cross.onclick=e=>{e.stopPropagation(); removePhotoPage(i);};
+    fig.append(im,cross,cap);
     fig.onclick=()=>{previewIndex=i; renderPhotoPreview();};
     fig.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault(); previewIndex=i; renderPhotoPreview();}};
     grid.append(fig);
@@ -1280,7 +1287,7 @@ function renderPhotoPreview(){
   $('scanBtn').textContent=selectedPhotos.length>1 ? 'Scan '+selectedPhotos.length+' Diary Pages' : 'Scan Diary Photo';
 }
 function onPhotoChosen(e){
-  const incoming=[...e.target.files].filter(f=>f.type.startsWith('image/'));
+  const incoming=[...e.target.files].filter(f=>f.type.startsWith('image/')||/\.(jpe?g|png|webp|heic|heif|bmp|gif)$/i.test(f.name||''));
   e.target.value='';
   if(!incoming.length){setMsg('scanMsg','That is not a photo. Choose a diary photo.',false);return;}
   const tooBig=incoming.find(f=>f.size>12*1024*1024);
@@ -1307,33 +1314,62 @@ $('addGalleryBtn').onclick=()=>{
 };
 $('previewPrev').onclick=()=>{previewIndex=(previewIndex-1+selectedPhotos.length)%selectedPhotos.length; renderPhotoPreview();};
 $('previewNext').onclick=()=>{previewIndex=(previewIndex+1)%selectedPhotos.length; renderPhotoPreview();};
-$('removePageBtn').onclick=()=>{
-  if(!selectedPhotos.length) return;
-  selectedPhotos.splice(previewIndex,1);
-  previewIndex=Math.max(0,previewIndex-1);
+function removePhotoPage(i){
+  if(i<0||i>=selectedPhotos.length) return;
+  selectedPhotos.splice(i,1);
+  if(previewIndex>=selectedPhotos.length) previewIndex=Math.max(0,selectedPhotos.length-1);
   renderPhotoPreview();
   setMsg('scanMsg',selectedPhotos.length?selectedPhotos.length+' page(s) left. Add more pages or tap Scan.':'All pages removed. Choose a diary photo.');
-};
+}
+$('removePageBtn').onclick=()=>removePhotoPage(previewIndex);
+$('previewCross').onclick=()=>removePhotoPage(previewIndex);
 $('clearPhotoBtn').onclick=()=>{
   selectedPhotos=[]; previewIndex=0; appendNextPhoto=false;
   $('cameraInput').value=''; $('galleryInput').value='';
   renderPhotoPreview();
   setMsg('scanMsg','Photos removed.');
 };
-function photoToJpeg(file){
-  return new Promise((resolve,reject)=>{
-    const url=URL.createObjectURL(file); const img=new Image();
-    img.onload=()=>{
-      const scale=Math.min(1,2200/Math.max(img.naturalWidth,img.naturalHeight));
-      const canvas=document.createElement('canvas');
-      canvas.width=Math.round(img.naturalWidth*scale); canvas.height=Math.round(img.naturalHeight*scale);
-      canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
-      URL.revokeObjectURL(url);
-      resolve(canvas.toDataURL('image/jpeg',0.9).split(',')[1]);
-    };
-    img.onerror=()=>{URL.revokeObjectURL(url); reject(new Error('Photo could not be read.'));};
-    img.src=url;
-  });
+async function photoToJpeg(file){
+  // Decode with createImageBitmap first (handles phone photo orientation
+  // and formats the plain Image tag sometimes rejects), then shrink in
+  // steps until the upload is safely under the server body limit. A
+  // 2200px quality-0.9 photo can pass that limit, which made clear
+  // photos fail with "could not be read", worst with many pages.
+  let bmp=null;
+  try{ bmp=await createImageBitmap(file,{imageOrientation:'from-image'}); }catch(e){}
+  if(!bmp){
+    bmp=await new Promise((resolve,reject)=>{
+      const url=URL.createObjectURL(file); const img=new Image();
+      img.onload=()=>{URL.revokeObjectURL(url); resolve(img);};
+      img.onerror=()=>{URL.revokeObjectURL(url); reject(new Error('decode'));};
+      img.src=url;
+    }).catch(()=>null);
+  }
+  if(!bmp){
+    // Browser cannot decode it (for example HEIC on some phones). If the
+    // file itself is JPG/PNG/WebP, send the original bytes as-is.
+    if(['image/jpeg','image/png','image/webp'].includes(file.type) && file.size<2_800_000){
+      const buf=new Uint8Array(await file.arrayBuffer());
+      let bin=''; for(let i=0;i<buf.length;i+=32768) bin+=String.fromCharCode.apply(null,buf.subarray(i,i+32768));
+      return {image:btoa(bin),mimeType:file.type};
+    }
+    throw new Error('This photo format cannot be read on this phone. Take the photo with the camera button, or choose a JPG photo from the gallery.');
+  }
+  const w=bmp.naturalWidth||bmp.width, h=bmp.naturalHeight||bmp.height;
+  const tries=[[2000,0.85],[1700,0.8],[1400,0.75],[1100,0.7]];
+  let best='';
+  for(const [maxSide,q] of tries){
+    const scale=Math.min(1,maxSide/Math.max(w,h));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(w*scale)); canvas.height=Math.max(1,Math.round(h*scale));
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(bmp,0,0,canvas.width,canvas.height);
+    best=canvas.toDataURL('image/jpeg',q).split(',')[1];
+    if(best.length<3_600_000) break;
+  }
+  if(bmp.close) bmp.close();
+  return {image:best,mimeType:'image/jpeg'};
 }
 function cleanScanRows(list,pageNumber){
   if(!Array.isArray(list)) return [];
@@ -1374,18 +1410,31 @@ $('scanBtn').onclick=async()=>{
     addToToday=confirm('Add these pages to today\'s items? Tap Cancel to replace today\'s items with these pages only.');
   }
   const btn=$('scanBtn'); const btnText=btn.textContent; btn.disabled=true;
-  const allWarnings=[]; let scannedAll=[]; let pagesDone=0;
+  const allWarnings=[]; const failedPages=[]; let scannedAll=[]; let pagesDone=0;
   try{
     for(let i=0;i<selectedPhotos.length;i++){
       btn.textContent='Scanning page '+(i+1)+' of '+selectedPhotos.length+'...';
       setMsg('scanMsg','Reading page '+(i+1)+' of '+selectedPhotos.length+': quantity, item, price, credit name and payment mode...');
-      const image=await photoToJpeg(selectedPhotos[i]);
-      const res=await fetch('/api/scan',{method:'POST',headers:{'Content-Type':'application/json','x-scan-pin':pin},body:JSON.stringify({image,mimeType:'image/jpeg'})});
-      const data=await res.json().catch(()=>({}));
-      if(res.status===401){localStorage.removeItem('starsCafeScanPin'); localStorage.removeItem('starsCafeLastBackupAt'); throw new Error('Wrong scan PIN. Tap scan again and write the correct PIN.');}
-      if(!res.ok) throw new Error('Page '+(i+1)+': '+(data.error||'Scan failed. Try a clear, straight photo.'));
+      let data=null,lastErr='';
+      // Two tries per page: a clear photo should not fail on one
+      // temporary scan-service hiccup. Wrong PIN stops everything.
+      for(let attempt=0;attempt<2&&!data;attempt++){
+        try{
+          const photo=await photoToJpeg(selectedPhotos[i]);
+          const res=await fetch('/api/scan',{method:'POST',headers:{'Content-Type':'application/json','x-scan-pin':pin},body:JSON.stringify(photo)});
+          const body=await res.json().catch(()=>({}));
+          if(res.status===401){localStorage.removeItem('starsCafeScanPin'); throw new Error('Wrong scan PIN. Tap scan again and write the correct PIN.');}
+          if(!res.ok) throw new Error(body.error||('Scan failed ('+res.status+').'));
+          if(!cleanScanRows(body.rows,i+1).length) throw new Error('No items could be read on this page.');
+          data=body;
+        }catch(err){
+          if(/Wrong scan PIN/.test(err.message||'')) throw err;
+          lastErr=err.message||'Scan failed.';
+          if(attempt===0) setMsg('scanMsg','Page '+(i+1)+' did not read once. Trying the same page again...');
+        }
+      }
+      if(!data){ failedPages.push('Page '+(i+1)+': '+lastErr); continue; }
       const scanned=cleanScanRows(data.rows,i+1); // i = page add serial
-      if(!scanned.length) throw new Error('Page '+(i+1)+': No items could be read. Take a clear, straight photo in good light.');
       // Each new page continues bill numbers after the pages before it.
       const offset=scannedAll.length?Math.max(...scannedAll.map(r=>r.group)):0;
       scanned.forEach(r=>r.group+=offset);
@@ -1393,6 +1442,8 @@ $('scanBtn').onclick=async()=>{
       pagesDone++;
       if(data.warnings&&data.warnings.length) allWarnings.push('Page '+(i+1)+': '+data.warnings.join('; '));
     }
+    if(!scannedAll.length) throw new Error(failedPages.join(' ')||'No items could be read. Take a clear, straight photo in good light.');
+    if(failedPages.length) allWarnings.push('These pages were not added, scan them again: '+failedPages.join(' | '));
     if(addToToday){
       const offset=Math.max(...rows.map(r=>r.group));
       const pageOffset=Math.max(0,...rows.map(r=>+r.scanPage||0));

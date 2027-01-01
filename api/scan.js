@@ -5,7 +5,7 @@ const hits = new Map();
 function rateLimited(ip) {
   const now = Date.now();
   const list = (hits.get(ip) || []).filter(t => now - t < 10 * 60 * 1000);
-  if (list.length >= 12) return true;
+  if (list.length >= 40) return true;
   list.push(now);
   hits.set(ip, list);
   return false;
@@ -462,6 +462,7 @@ export default async function handler(req, res) {
     }],
     generationConfig: {
       temperature: 0,
+      maxOutputTokens: 8192,
       responseMimeType: 'application/json',
       responseSchema: {
         type: 'OBJECT',
@@ -527,12 +528,21 @@ export default async function handler(req, res) {
   const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
   let parsed;
   try { parsed = JSON.parse(text); } catch {
-    return { error: 'Scan result could not be read. Take a clear, straight photo and try again.' };
+    const start = text.indexOf('{'), end = text.lastIndexOf('}');
+    try { parsed = JSON.parse(text.slice(start, end + 1)); } catch {
+      return { error: 'unreadable' };
+    }
   }
+  if (!parsed || !Array.isArray(parsed.rows)) return { error: 'unreadable' };
   return { parsed };
   };
 
-  const first = await runScan('');
+  let first = await runScan('');
+  if (first.error === 'unreadable' || (!first.error && !cleanRows(first.parsed.rows).length)) {
+    const retry = await runScan('\n\nIMPORTANT: The photo IS a handwritten cafe diary page. Read the main page only, top to bottom, and return every sale line you can see, even if a word is unclear (mark it check). Do not return an empty rows list when handwriting is visible.');
+    if (!retry.error && cleanRows(retry.parsed.rows).length) first = retry;
+    else if (first.error) first = retry.error && retry.error !== 'unreadable' ? retry : { error: 'Scan result could not be read. Take a clear, straight photo and try again.' };
+  }
   if (first.error) return res.status(502).json({ error: first.error });
   let parsed = first.parsed;
   let rows = renumberGroups(cleanRows(parsed.rows));
