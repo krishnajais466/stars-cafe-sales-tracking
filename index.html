@@ -382,7 +382,7 @@ main{padding:18px 16px 104px}
 
       <div class="card" id="scanCard">
         <h2>Diary scan</h2>
-        <div class="notice"><b>How to read the diary:</b> Left number = quantity. Middle = item. Right = price. <b>Paid</b> = Cash. <b>Paid On / On / Online</b> = Online. <b>No Paid written</b> = Credit (a name means that person's credit). <b>Partial Paid</b> = some paid, rest due. The line you draw after every order = new bill.</div>
+        <div class="notice"><b>How to read the diary:</b> Left number = quantity. Middle = item. Right = price. <b>Paid</b> = Cash. <b>Paid On / On / Online</b> = Online. <b>Any name written</b> (Bank, Bike, Sushant, F3, Office) = Credit under that name, never Cash/Online. <b>No Paid written</b> = Credit. <b>Partial Paid</b> = some paid, rest due. The line you draw after every order = new bill.</div>
 
         <label for="saleDate">Sales date</label>
         <input id="saleDate" type="date">
@@ -1443,29 +1443,55 @@ async function photoToJpeg(file){
   if(bmp.close) bmp.close();
   return {image:best,mimeType:'image/jpeg'};
 }
+function creditNameIn(text){
+  // Any readable name on the payment side (Bank, Bike, Sushant) is a
+  // credit name, never cash/online/check. Strip payment keywords.
+  const generic=new Set(['paid','on','online','upi','gpay','google','pay','phonepe','paytm','cash','partial','part','half','aadha','adha','credit','udhar','due','pending','check','free','complimentary','cancel','cancelled','canceled','return','returned','rs','rupees','only','total','bill','amount','received','balance','later','tomorrow','today']);
+  const words=String(text||'').replace(/[^A-Za-z ]+/g,' ').split(/\s+/).filter(w=>w&&!generic.has(w.toLowerCase()));
+  return words.map(w=>(w.length<=3&&w===w.toUpperCase())?w:w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
+}
 function cleanScanRows(list,pageNumber){
   if(!Array.isArray(list)) return [];
-  return list.slice(0,200).map((r,i)=>{
+  const raw=list.slice(0,200);
+  // Payment note belongs to the whole order group: blank rows inherit
+  // the group's payment words and person name.
+  const groupPayment=new Map(),groupPerson=new Map();
+  for(const r of raw){
+    const g=Math.max(1,Math.round(+r.group||0));
+    const pt=String(r.paymentText||'').trim();
+    if(pt&&!groupPayment.has(g)) groupPayment.set(g,pt);
+    const pp=String(r.person||'').trim();
+    if(pp&&!groupPerson.has(g)) groupPerson.set(g,pp);
+  }
+  return raw.map((r,i)=>{
     let status=normStatus(String(r.status||'').toLowerCase());
-    const person=String(r.person||'').trim().slice(0,60);
+    const groupNo=Math.max(1,Math.round(+r.group||i+1));
+    const paymentText=String(r.paymentText||'').trim();
+    const effectivePayment=paymentText||groupPayment.get(groupNo)||'';
+    const person=(String(r.person||'').trim()||groupPerson.get(groupNo)||creditNameIn(effectivePayment)).slice(0,60);
     let note=String(r.note||'').trim().slice(0,120);
-    const hint=(note+' '+String(r.paymentText||'')).toLowerCase();
+    // "No Paid written" in a note must not count as Paid.
+    const noteHint=note.toLowerCase().replace(/no paid written[^,]*/g,' ').replace(/paid amount not written/g,' ');
+    const hint=effectivePayment?effectivePayment.toLowerCase():noteHint;
     const qty=Math.min(99,Math.max(1,Math.round(+r.qty||1)));
     const amount=Math.max(0,Math.round(+r.amount||0));
     let paidAmount=Math.max(0,Math.round(+r.paidAmount||0));
     let paidMode=['cash','online'].includes(String(r.paidMode||'').toLowerCase())?String(r.paidMode).toLowerCase():'';
     const onlineWord=/paid\s*on|online|\bon\b|upi|gpay|phonepe|paytm/.test(hint);
-    if(/partial|part\s*paid|half\s*paid|aadha|adha/.test(hint) || status==='partial'){
+    const paidWord=/\bpaid\b|\bcash\b/.test(hint);
+    const paidNumber=hint.match(/paid\D{0,12}?(\d{1,6})/)||hint.match(/(\d{1,6})\D{0,6}?paid/);
+    if(!paidAmount&&paidNumber) paidAmount=Math.round(+paidNumber[1]||0);
+    if(/partial|part\s*paid|half\s*paid|aadha|adha/.test(hint) || status==='partial' || (paidWord&&paidAmount>0&&amount>0&&paidAmount<amount)){
       status='partial'; paidMode=onlineWord?'online':'cash'; paidAmount=Math.min(paidAmount,amount);
       if(amount>0 && paidAmount>=amount) status=paidMode;
     }
     else if(onlineWord){ status='online'; paidMode='online'; paidAmount=amount; }
-    else if(/\bpaid\b|\bcash\b/.test(hint)){ status='cash'; paidMode='cash'; paidAmount=amount; }
+    else if(paidWord){ status='cash'; paidMode='cash'; paidAmount=amount; }
     else if(person){ status='credit'; paidMode=''; paidAmount=0; }
-    else if(String(r.paymentText||'').trim()){ status='check'; paidMode=''; paidAmount=0; }
+    else if(effectivePayment && !/[A-Za-z]/.test(effectivePayment)){ status='check'; paidMode=''; paidAmount=0; }
     else { status='credit'; paidMode=''; paidAmount=0;
       if(!note.toLowerCase().includes('no paid written')) note=note?note+', No Paid written, credit. Add person name.':'No Paid written, credit. Add person name.'; }
-    return {group:Math.max(1,Math.round(+r.group||i+1)),scanPage:Math.max(1,Math.round(+pageNumber||1)),qty,item:String(r.item||'').trim().slice(0,80)||'Check item name',amount,status,paidAmount,paidMode,note,person};
+    return {group:groupNo,scanPage:Math.max(1,Math.round(+pageNumber||1)),qty,item:String(r.item||'').trim().slice(0,80)||'Check item name',amount,status,paidAmount,paidMode,note,person};
   }).filter(r=>r.amount>0);
 }
 $('scanBtn').onclick=async()=>{

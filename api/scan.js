@@ -40,14 +40,24 @@ The owner writes flavour initial(s) + category word. Confirmed by owner: M = Mas
 - If only the category is written (for example just "Tea" or "Burger"), use amount divided by qty against the menu prices: if exactly one menu item of that category has that price, record that full name; if two or more share the price (Tea 25, Burger 99) keep the category word and note "which one, check". Discounts can change the price, so if the price matches nothing, keep the name as written and note "price not matching menu, check" - never force a name.
 - Already-full names stay full and must not be expanded again.
 
+PAYMENT RULES (right-side column, very important):
+- The right-side words belong to the WHOLE order group between two hand-drawn lines. Apply the same payment to every item in that group, even if you write it on only one row.
+- "Paid" alone = status "cash", paidMode "cash", paidAmount = amount, person "".
+- "Paid on" / "On" / "Online" / "UPI" = status "online", paidMode "online", paidAmount = amount, person "".
+- ANY name or word written on the right side INSTEAD of Paid means CREDIT under that exact name. Examples: "Bank" = credit, person "Bank". "Bike" = credit, person "Bike". "Sushant" = credit, person "Sushant". "F" / "F2" / "F3" = credit Furniture Shop / Furniture Shop 2 / Furniture Shop 3. "Office" / "Head Office" = credit Lakshmi Dhule Office. A readable name is NEVER cash, NEVER online and NEVER check just because the name is unfamiliar. For credit: status "credit", paidMode "none", paidAmount 0, person = that name.
+- "Paid" or "Paid on" together with a name (example "Paid on Bike") means that person paid: status cash/online as written, person = the name.
+- "Partial Paid" / "Part Paid" / "Half Paid", or "Paid" with a smaller amount (example "Paid 50" on a 150 bill): status "partial", paidAmount = amount received, paidMode "cash" (or "online" if On/Online is also written), person = any name written, the rest stays due as credit.
+- Nothing written on the right side = credit with no name: status "credit", paidMode "none", paidAmount 0, person "".
+- Use status "check" for payment ONLY when the right-side writing is truly unreadable scribble, never for a readable name like Bank or Bike.
+
 READING RULES:
 - Expand the abbreviations above to full item names. Any OTHER short form not in that list and not matching a menu item stays EXACTLY as written, including dots; never invent a full name for it. If a word is unclear, write your best reading plus " (check)" and set status "check" unless payment is clear, then keep payment status and put "name unclear" in note.
 - Price may be an addition like "110+15": amount must be the SUM (125) and note must keep "110 + 15".
 - Amount is a plain number, no rupee sign, no commas.
 - Do not invent lines. Do not skip a readable line. If quantity or price is truly unreadable, use qty 1 or amount 0 and explain in note, status "check".
-- person is "" unless a person name is written for that group.
+- person is "" unless a name is written for that group. Any readable right-side name (Bank, Bike, Sushant, F3, Office) goes in person exactly, expanded only for F/F2/F3 and Office/Head Office as above.
 - paidAmount and paidMode follow PAYMENT RULES for every row. For cash/online paidAmount = amount. For credit/check paidAmount = 0 and paidMode = "none".
-- paymentText = the exact right-side words you saw for the group, for example "Paid", "Paid on", "Sushant", "Bike", or "".
+- paymentText = the exact right-side words you saw for the group, for example "Paid", "Paid on", "Bank", "Sushant", "Bike", or "". Copy it on every row of the group.
 - note = short extra detail only, for example "110 + 15" or "name unclear". Otherwise "".
 - separatorLines = how many dark hand-drawn order separator lines you counted on the page (printed ruling does not count).
 - warnings = short list of anything unclear in the photo. Empty list if all clear.
@@ -62,6 +72,7 @@ const ITEM_SHORTCUTS = {
   "di combo": "Dine-In Combo",
   "dine in combo": "Dine-In Combo",
   "bc combo": "Burger Combo",
+  "b combo": "Burger Combo",
   "burger combo": "Burger Combo",
   "pasta combo": "Pasta Combo",
   "pizza combo": "Pizza Combo",
@@ -239,7 +250,7 @@ function expandItem(raw, amount, qty) {
   // Dotted initials for known abbreviations only: V.T. -> VT, P.P. -> PP,
   // C.G. -> CG, A. Tea -> A Tea. Other dotted forms stay untouched.
   item = item.replace(/^v\.t\.\s*/i, 'VT ').replace(/^p\.p\.\s*/i, 'PP ')
-    .replace(/^c\.g\.\s*/i, 'CG ').replace(/^([almvbcd])\.\s+/i, '$1 ');
+    .replace(/^c\.g\.\s*/i, 'CG ').replace(/^([almvbcd])\.\s*/i, '$1 ');
   const title = s => s.replace(/\b[a-z]/g, c => c.toUpperCase());
   const done = name => ({ item: name + suffix, ambiguous: '' });
   let m;
@@ -317,29 +328,71 @@ function creditAccountIn(text) {
   return '';
 }
 
+// Any readable name on the payment side is a credit account name
+// (Bank, Bike, Sushant...), never cash/online/check. Strip payment
+// keywords and numbers; whatever words remain are the name.
+function creditNameIn(text) {
+  const generic = new Set(['paid','on','online','upi','gpay','google','pay','phonepe','paytm','cash','partial','part','half','aadha','adha','credit','udhar','due','pending','check','free','complimentary','cancel','cancelled','canceled','return','returned','rs','rupees','only','total','bill','amount','received','balance','later','tomorrow','today']);
+  const words = String(text || '').replace(/[^A-Za-z ]+/g, ' ').split(/\s+/)
+    .filter(w => w && !generic.has(w.toLowerCase()));
+  if (!words.length) return '';
+  return words.map(w => w.length <= 3 && w === w.toUpperCase()
+    ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+}
+
 function cleanRows(list) {
   if (!Array.isArray(list)) return [];
-  return list.slice(0, 200).map((r, i) => {
+  const raw = list.slice(0, 200);
+  // The right-side payment note belongs to the whole order group.
+  // If the model wrote it on only one row of a group, blank rows of
+  // that same group inherit it (and the person name). Rows with their
+  // own different note keep it, so merged-order detection still works.
+  const groupPayment = new Map(), groupPerson = new Map();
+  for (const r of raw) {
+    const g = Math.max(1, Math.round(+r.group || 0));
+    const pt = String(r.paymentText || '').trim();
+    if (pt && !groupPayment.has(g)) groupPayment.set(g, pt);
+    const pp = String(r.person || '').trim();
+    if (pp && !groupPerson.has(g)) groupPerson.set(g, pp);
+  }
+  return raw.map((r, i) => {
     let status = String(r.status || '').toLowerCase();
     if (!['cash', 'online', 'credit', 'check', 'partial'].includes(status)) status = 'check';
+    const groupNo = Math.max(1, Math.round(+r.group || i + 1));
     const paymentText = String(r.paymentText || '').trim().slice(0, 60);
+    const effectivePayment = paymentText || groupPayment.get(groupNo) || '';
     // F / F2 / F3 / Office / Head Office record under the full credit
-    // account name, whether the model put the code in person or only
-    // in paymentText.
-    const person = (expandCreditAccount(r.person) || creditAccountIn(paymentText)
-      || String(r.person || '').trim()).slice(0, 60);
+    // account name. ANY other readable name on the payment side
+    // (Bank, Bike, Sushant...) is also a credit name, exactly as
+    // written - never cash, never online, never check.
+    const person = (expandCreditAccount(r.person) || creditAccountIn(effectivePayment)
+      || String(r.person || '').trim() || groupPerson.get(groupNo) || ''
+      || creditNameIn(effectivePayment)).slice(0, 60);
     let note = String(r.note || '').trim().slice(0, 120);
-    const hint = (paymentText + ' ' + note).toLowerCase();
+    // Payment words come from the payment side only. The note must
+    // not create a payment: "No Paid written, credit" contains the
+    // word Paid but means the opposite, so strip such phrases first
+    // and only fall back to the note when payment side is blank.
+    const noteHint = note.toLowerCase()
+      .replace(/no paid written[^,]*/g, ' ')
+      .replace(/paid amount not written/g, ' ');
+    const hint = (effectivePayment ? effectivePayment.toLowerCase() : noteHint);
     const amount = Math.max(0, Math.round(+r.amount || 0));
     let paidAmount = Math.max(0, Math.round(+r.paidAmount || 0));
     let paidMode = ['cash', 'online'].includes(String(r.paidMode || '').toLowerCase())
       ? String(r.paidMode).toLowerCase() : '';
     const onlineWord = /paid\s*on|online|\bon\b|upi|gpay|phonepe|paytm/.test(hint);
+    const paidWord = /\bpaid\b|\bcash\b/.test(hint);
     const partialWord = /partial|part\s*paid|half\s*paid|aadha|adha/.test(hint);
+    // "Paid 50" on a bigger bill = partial: amount received is written.
+    const paidNumber = hint.match(/paid\D{0,12}?(\d{1,6})/) || hint.match(/(\d{1,6})\D{0,6}?paid/);
+    if (!paidAmount && paidNumber) paidAmount = Math.round(+paidNumber[1] || 0);
+    const partialByAmount = paidWord && paidAmount > 0 && amount > 0 && paidAmount < amount;
     // Owner rules enforced server-side, not left to the model alone:
-    // Paid = cash, Paid On = online, no Paid written = credit,
+    // Paid = cash, Paid On = online, any name instead of Paid =
+    // credit under that name, no Paid written = credit,
     // Partial Paid = some received, rest due.
-    if (partialWord || status === 'partial') {
+    if (partialWord || status === 'partial' || partialByAmount) {
       status = 'partial';
       paidMode = onlineWord ? 'online' : 'cash';
       paidAmount = Math.min(paidAmount, amount);
@@ -349,9 +402,9 @@ function cleanRows(list) {
           : 'Partial paid, paid amount not written, check';
       }
     } else if (onlineWord) { status = 'online'; paidMode = 'online'; paidAmount = amount; }
-    else if (/\bpaid\b|\bcash\b/.test(hint)) { status = 'cash'; paidMode = 'cash'; paidAmount = amount; }
+    else if (paidWord) { status = 'cash'; paidMode = 'cash'; paidAmount = amount; }
     else if (person) { status = 'credit'; paidMode = ''; paidAmount = 0; }
-    else if (paymentText) { status = 'check'; paidMode = ''; paidAmount = 0; }
+    else if (effectivePayment && !/[A-Za-z]/.test(effectivePayment)) { status = 'check'; paidMode = ''; paidAmount = 0; }
     else {
       status = 'credit'; paidMode = ''; paidAmount = 0;
       if (!note.toLowerCase().includes('no paid written')) {

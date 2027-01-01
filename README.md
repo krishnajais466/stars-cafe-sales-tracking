@@ -9,7 +9,7 @@ Private daily sales diary for Star's Cafe.
 - Saved days, history, CSV and backup download
 - Records stay in the phone browser (localStorage)
 
-Diary scan rules: left number = quantity, middle = item, right = price. Paid = Cash. Paid On / On / Online = Online. No Paid written = Credit (a person name means that person's credit; no name means credit with name to add). Partial Paid = some amount received, the rest stays due as credit. Unclear words stay on Check.
+Diary scan rules: left number = quantity, middle = item, right = price. Paid = Cash. Paid On / On / Online = Online. Any name written on the payment side instead of Paid (Bank, Bike, Sushant, F3, Office) = Credit under that exact name, never Cash/Online/Check. No Paid written = Credit (no name means credit with name to add). Paid/Paid On with a name means that person paid. Partial Paid = some amount received, the rest stays due as credit. Check is only for truly unreadable writing. The payment note applies to the whole order group.
 
 Credit account short forms on the payment side record under the full name: F = Furniture Shop, F2 = Furniture Shop 2, F3 = Furniture Shop 3 (same pattern for any number), and Office / Head Office / Lakshmi Dhule Office all record as Lakshmi Dhule Office.
 
