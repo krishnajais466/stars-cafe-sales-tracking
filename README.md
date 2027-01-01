@@ -48,3 +48,10 @@ Pattern from the owner's confirmed shortcuts: flavour initial(s) + category word
 - Download PDF makes that date's hisaab PDF on the phone. Send on WhatsApp shares the PDF through the phone share screen (choose WhatsApp); if file sharing is not supported, the PDF downloads and WhatsApp opens with a text summary to attach it.
 - Credit is its own page in the bottom menu: total due, balance by person, WhatsApp reminder, add credit person and payments received. Analysis no longer carries the credit reminder section.
 - History suggests a fresh backup when the last backup is missing or more than 7 days old.
+
+## Multiple pages, homepage totals and date-first report
+
+- After the first diary page is added (camera or gallery), an Add More Pages box stays visible with Add Page: Camera and Add Pages: Gallery. New pages are added to the old pages, never replace them (up to 10 pages).
+- The preview shows one big page with left and right arrows and a Page x of n counter, plus a 2 by 2 thumbnail grid below. Tap a thumbnail or an arrow to check any page; Remove This Page removes only the page on screen.
+- Homepage top summary shows Cash collected, Online received and Credit today for the current day, above the total credit due line, with top item today and yesterday comparison when a saved yesterday exists.
+- In Analysis, Download PDF and Send on WhatsApp options appear only after a date is selected (date picker, Today or Yesterday). Before that, a hint says to select a date first.
