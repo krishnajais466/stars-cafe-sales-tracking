@@ -400,6 +400,47 @@ body.auth-locked .auth-required{display:block}
 .cash-history-row:last-child{border-bottom:0}
 .cash-history-row.selected{background:#fff8e6;border-radius:12px;padding-left:10px;padding-right:10px}
 .cash-history-row .amt{font-size:18px;font-weight:800;color:var(--green);white-space:nowrap;font-variant-numeric:tabular-nums slashed-zero}
+
+/* Cash history: recent 10 days, then month-wise separated history */
+.cash-date-tools{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:8px;margin-top:10px}
+.cash-date-tools .chip-btn{min-width:0;padding:7px 4px;font-size:14px;line-height:1.2;white-space:normal}
+.cash-history-hint{margin:12px 0 2px;font-weight:700;color:var(--green)}
+.cash-month{margin-top:16px;border:1.5px solid var(--line);border-radius:15px;overflow:hidden;background:#fff}
+.cash-month-head{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--green);color:#fff;padding:11px 13px}
+.cash-month-head b{font-size:16px;min-width:0}
+.cash-month-head .month-total{color:#f2d98c;font-weight:800;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums slashed-zero}
+.cash-month-head .month-total small{display:block;color:#e9e2cf;font-weight:700;font-size:12px}
+.cash-month .cash-history-row{padding-left:13px;padding-right:13px}
+.cash-month .cash-history-row.selected{border-radius:0}
+#cashHistoryMoreBtn{margin-top:14px}
+/* Layout: nothing overlaps on small phones */
+main{padding-bottom:calc(122px + env(safe-area-inset-bottom))}
+.card,.summary,.stat,.summary .mini div,.pay-strip div,.btn-row>*,.cash-entry-grid>*,.date-tools>*,.person-summary div{min-width:0}
+.btn{white-space:normal;line-height:1.25;overflow-wrap:break-word}
+.stat b,.summary .mini b,.pay-strip b,.person-summary b{overflow-wrap:anywhere}
+.topbar .brand-btn{min-width:0}
+.topbar .date-chip{flex:0 0 auto}
+.bottomnav{padding-left:4px;padding-right:4px}
+.navbtn{min-width:0;padding-left:0;padding-right:0;overflow:hidden}
+.navbtn svg{flex:0 0 auto}
+.cash-history-row>span:first-child{min-width:0;overflow-wrap:anywhere}
+.cash-history-row .amt{flex:0 0 auto}
+.items-save,.person-total-bar{bottom:calc(88px + env(safe-area-inset-bottom))}
+@media(max-width:380px){
+  main{padding-left:12px;padding-right:12px}
+  .card{padding:15px}
+  .summary{padding:16px}
+  .summary .total{font-size:30px}
+  .summary .mini,.pay-strip{gap:6px}
+  .summary .mini div,.pay-strip div{padding:8px 7px}
+  .summary .mini b,.pay-strip b{font-size:15px}
+  .stat-grid{gap:8px}
+  .stat{padding:11px}
+  .stat b{font-size:21px}
+  .cash-history-row .amt{font-size:16px}
+  .cash-month-head{padding:10px 11px}
+  .cash-month .cash-history-row{padding-left:11px;padding-right:11px}
+}
 </style>
 </head>
 <body class="auth-locked">
@@ -420,7 +461,7 @@ body.auth-locked .auth-required{display:block}
       <div class="card" id="syncCard">
         <h2>Login to Enter</h2>
         <p class="auth-required">Login is compulsory. The Sales Diary will open only after login.</p>
-        <p class="small sync-intro">Login with the same account on phone and iPad. Saved days, credit hisaab, payments and cash entries will sync on both. Only your login can see your data.</p>
+        <p class="small sync-intro">Login with the same account on phone and iPad. Saved days, credit hisaab, payments and cash entries will sync on both. Only the owner's two allowed emails can enter. Any other login is rejected and logged out.</p>
         <div class="sync-status" id="syncStatus" aria-live="polite"><b>Checking login...</b></div>
         <div id="syncLoginBox">
           <button class="btn goldbtn" id="googleLoginBtn" type="button" style="margin-top:12px">Login with Google</button>
@@ -590,11 +631,12 @@ body.auth-locked .auth-required{display:block}
           <div><label for="cashEntryDate">Date</label><input id="cashEntryDate" type="date"></div>
           <div><label for="cashEntryAmount">Cash collected (₹)</label><input id="cashEntryAmount" type="number" min="0" step="1" inputMode="numeric" placeholder="₹ Cash amount"></div>
         </div>
-        <div class="btn-row" style="margin-top:10px">
+        <div class="cash-date-tools">
           <button class="chip-btn" id="cashTodayBtn" type="button">Today</button>
           <button class="chip-btn" id="cashYesterdayBtn" type="button">Yesterday</button>
+          <button class="chip-btn" id="cashDayBeforeBtn" type="button">Day Before Yesterday</button>
         </div>
-        <p class="small">Or choose any custom date above. Today, Yesterday and custom date all work for entry and history.</p>
+        <p class="small">Or choose any custom date above. Today, Yesterday, Day Before Yesterday and custom date all work for entry and history.</p>
         <button class="btn goldbtn" id="cashEntrySaveBtn" type="button" style="margin-top:12px">Save Cash Entry</button>
         <div class="cash-saved" id="cashEntrySaved" aria-live="polite">No cash entry saved for this date yet.</div>
         <p class="msg" id="cashEntryMsg" aria-live="polite"></p>
@@ -602,14 +644,16 @@ body.auth-locked .auth-required{display:block}
       </div>
       <div class="card">
         <h2>Cash collected history</h2>
-        <p class="small">Tap any date below to see it above. Month total is for the month of the selected date.</p>
+        <p class="small">Recent 10 days are shown below. Tap Show More to see the whole cash collected history, month-wise and date-wise separated. Tap any date to see it above. Month total is for the month of the selected date.</p>
         <div class="stat-grid">
           <div class="stat"><span>Selected date</span><b class="green" id="cashSelectedTotal">₹0</b></div>
           <div class="stat"><span>Month total</span><b class="gold" id="cashMonthTotal">₹0</b></div>
           <div class="stat"><span>All entries total</span><b id="cashAllTotal">₹0</b></div>
           <div class="stat"><span>Days with entry</span><b id="cashEntryCount">0</b></div>
         </div>
+        <p class="small cash-history-hint" id="cashHistoryHint" aria-live="polite"></p>
         <div id="cashHistoryList"></div>
+        <button class="btn light" id="cashHistoryMoreBtn" type="button" aria-expanded="false" style="display:none">Show More: All Cash History</button>
       </div>
     </section>
 
@@ -902,6 +946,7 @@ document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>{
 });
 
 
+let cashHistoryExpanded=false;
 function cashEntryFor(date){ const e=loadCashEntries()[date]; return e&&isFinite(+e.amount)?+e.amount:null; }
 function renderCashEntrySummary(){
   const box=$('cashEntrySaved'); if(!box) return;
@@ -943,29 +988,65 @@ function renderCashPage(){
   $('cashEntryCount').textContent=dates.length;
   $('cashTodayBtn').classList.toggle('active',selected===todayISO());
   $('cashYesterdayBtn').classList.toggle('active',selected===cashDateISO(-1));
+  const dayBeforeBtn=$('cashDayBeforeBtn'); if(dayBeforeBtn) dayBeforeBtn.classList.toggle('active',selected===cashDateISO(-2));
   const del=$('cashEntryDeleteBtn'); if(del) del.style.display=sel===null?'none':'block';
+  const hint=$('cashHistoryHint');
+  const moreBtn=$('cashHistoryMoreBtn');
   list.textContent='';
   if(!dates.length){
+    if(hint) hint.textContent='Recent cash collected will show here.';
+    if(moreBtn) moreBtn.style.display='none';
     const p=document.createElement('p'); p.className='small';
     p.textContent='No cash entry saved yet. Write today\'s cash above and tap Save Cash Entry.';
     list.append(p); return;
   }
-  dates.forEach(date=>{
+  const makeRow=date=>{
     const amount=+entries[date].amount||0;
     const diaryCash=statusTotalsFor(rowsForDate(date)).cash;
     const diff=amount-diaryCash;
     const row=document.createElement('button'); row.type='button';
     row.className='cash-history-row'+(date===selected?' selected':'');
     const left=document.createElement('span');
-    const b=document.createElement('b'); b.textContent=prettyDate(date)+(date===todayISO()?' (Today)':date===cashDateISO(-1)?' (Yesterday)':'');
+    const b=document.createElement('b'); b.textContent=prettyDate(date)+(date===todayISO()?' (Today)':date===cashDateISO(-1)?' (Yesterday)':date===cashDateISO(-2)?' (Day Before Yesterday)':'');
     const sub=document.createElement('span'); sub.className='small'; sub.style.display='block';
     sub.textContent='Diary cash '+money(diaryCash)+(diff===0?' · matches':diff>0?' · '+money(diff)+' more':' · '+money(-diff)+' less');
     left.append(b,sub);
     const amt=document.createElement('span'); amt.className='amt'; amt.textContent=money(amount);
     row.append(left,amt);
     row.onclick=()=>{ $('cashEntryDate').value=date; loadCashEntryIntoBox(); setMsg('cashEntryMsg',''); window.scrollTo({top:0,behavior:reduceMotion?'auto':'smooth'}); };
-    list.append(row);
-  });
+    return row;
+  };
+  if(!cashHistoryExpanded){
+    /* Down history: minimum recent 10 days first. */
+    const recent=dates.slice(0,10);
+    if(hint) hint.textContent='Recent '+recent.length+(recent.length===1?' day':' days')+' of '+dates.length+' cash '+(dates.length===1?'entry':'entries')+'.';
+    recent.forEach(date=>list.append(makeRow(date)));
+  } else {
+    /* Whole history: month-wise sections, date-wise inside each month. */
+    if(hint) hint.textContent='All cash collected history, month-wise and date-wise.';
+    const months=[...new Set(dates.map(d=>d.slice(0,7)))];
+    months.forEach(monthKey=>{
+      const monthDates=dates.filter(d=>d.startsWith(monthKey));
+      const section=document.createElement('div'); section.className='cash-month';
+      const head=document.createElement('div'); head.className='cash-month-head';
+      const title=document.createElement('b');
+      title.textContent=new Date(monthKey+'-01T00:00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+      const total=document.createElement('span'); total.className='month-total';
+      total.textContent=money(sum(monthDates));
+      const days=document.createElement('small');
+      days.textContent=monthDates.length+(monthDates.length===1?' day':' days')+' cash collected';
+      total.append(days);
+      head.append(title,total);
+      section.append(head);
+      monthDates.forEach(date=>section.append(makeRow(date)));
+      list.append(section);
+    });
+  }
+  if(moreBtn){
+    moreBtn.style.display=dates.length>10?'block':'none';
+    moreBtn.textContent=cashHistoryExpanded?'Show Less: Recent 10 Days':'Show More: All Cash History';
+    moreBtn.setAttribute('aria-expanded',cashHistoryExpanded?'true':'false');
+  }
 }
 $('cashEntryDate').addEventListener('change',()=>{ loadCashEntryIntoBox(); setMsg('cashEntryMsg',''); });
 $('cashEntrySaveBtn').onclick=()=>{
@@ -983,6 +1064,8 @@ $('cashEntrySaveBtn').onclick=()=>{
 };
 $('cashTodayBtn').onclick=()=>{ $('cashEntryDate').value=todayISO(); loadCashEntryIntoBox(); setMsg('cashEntryMsg',''); };
 $('cashYesterdayBtn').onclick=()=>{ $('cashEntryDate').value=cashDateISO(-1); loadCashEntryIntoBox(); setMsg('cashEntryMsg',''); };
+$('cashDayBeforeBtn').onclick=()=>{ $('cashEntryDate').value=cashDateISO(-2); loadCashEntryIntoBox(); setMsg('cashEntryMsg',''); };
+$('cashHistoryMoreBtn').onclick=()=>{ cashHistoryExpanded=!cashHistoryExpanded; renderCashPage(); };
 $('cashEntryDeleteBtn').onclick=()=>{
   const date=$('cashEntryDate').value||todayISO();
   if(cashEntryFor(date)===null) return;
@@ -2322,6 +2405,19 @@ const firebaseConfig = {
   measurementId: "G-ZN6ZR7XR0V"
 };
 const app = initializeApp(firebaseConfig);
+/* Owner allowlist: only Krishna's two emails can enter the diary.
+   Any other Google or email login is rejected and logged out, and
+   the diary stays locked. */
+const allowedOwnerEmails = new Set([
+  'krishnajaiswal.dev@gmail.com',
+  'krishnajais4666@gmail.com'
+]);
+function isAllowedOwnerEmail(email){
+  return allowedOwnerEmails.has(String(email || '').trim().toLowerCase());
+}
+function allowedEmailMessage(){
+  return 'This email is not allowed. Only the owner\'s two allowed emails can enter the Sales Diary.';
+}
 const auth = getAuth(app);
 const db = getFirestore(app);
 /* Remember me: ON by default, so login stays saved on this device
@@ -2343,7 +2439,8 @@ async function applyPersistence(){
 const authReady = applyPersistence().catch(()=>{});
 if(rememberBox) rememberBox.addEventListener('change', ()=>{ applyPersistence().catch(()=>{}); });
 getRedirectResult(auth).then(result=>{
-  if(result && result.user) setMsg('syncMsg','Google login done. Syncing your hisaab...');
+  if(result && result.user && isAllowedOwnerEmail(result.user.email)) setMsg('syncMsg','Google login done. Syncing your hisaab...');
+  else if(result && result.user) setMsg('syncMsg', allowedEmailMessage(), false);
 }).catch(err=>{
   setMsg('syncMsg', syncErrorText(err), false);
   setSyncStatus('<b>Login not done.</b> ' + syncErrorText(err));
@@ -2573,6 +2670,16 @@ function paintAuth(user){
   }
 }
 onAuthStateChanged(auth, async user=>{
+  if(user && !isAllowedOwnerEmail(user.email)){
+    syncUser = null;
+    stopListeners();
+    firstMergeDoneFor = null;
+    paintAuth(null);
+    setSyncStatus('<b>Login not allowed.</b> ' + allowedEmailMessage());
+    setMsg('syncMsg', allowedEmailMessage() + ' You have been logged out.', false);
+    try{ await signOut(auth); }catch(e){}
+    return;
+  }
   syncUser = user;
   paintAuth(user);
   if(user){
@@ -2620,6 +2727,7 @@ function rememberEmail(email){
 document.getElementById('emailLoginBtn').onclick = async ()=>{
   const {email,password} = emailPassword();
   if(!email || !password){ setMsg('syncMsg','Write email and password first.', false); return; }
+  if(!isAllowedOwnerEmail(email)){ setMsg('syncMsg', allowedEmailMessage(), false); setSyncStatus('<b>Login not allowed.</b> ' + allowedEmailMessage()); return; }
   setMsg('syncMsg','Logging in...');
   try{
     await authReady;
@@ -2632,6 +2740,7 @@ document.getElementById('emailLoginBtn').onclick = async ()=>{
 document.getElementById('emailSignupBtn').onclick = async ()=>{
   const {email,password} = emailPassword();
   if(!email || !password){ setMsg('syncMsg','Write email and password first.', false); return; }
+  if(!isAllowedOwnerEmail(email)){ setMsg('syncMsg', allowedEmailMessage(), false); setSyncStatus('<b>Login not allowed.</b> ' + allowedEmailMessage()); return; }
   setMsg('syncMsg','Creating account...');
   try{
     await authReady;
@@ -2644,6 +2753,7 @@ document.getElementById('emailSignupBtn').onclick = async ()=>{
 document.getElementById('forgotPasswordBtn').onclick = async ()=>{
   const {email} = emailPassword();
   if(!email){ setMsg('syncMsg','Write your email above first, then tap Forgot Password.', false); return; }
+  if(!isAllowedOwnerEmail(email)){ setMsg('syncMsg', allowedEmailMessage(), false); return; }
   setMsg('syncMsg','Sending password reset email...');
   try{
     await sendPasswordResetEmail(auth, email);
