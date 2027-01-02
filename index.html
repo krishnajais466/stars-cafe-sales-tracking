@@ -430,6 +430,18 @@ main{padding-bottom:calc(122px + env(safe-area-inset-bottom))}
 .cash-history-row>span:first-child{min-width:0;overflow-wrap:anywhere}
 .cash-history-row .amt{flex:0 0 auto}
 .items-save,.person-total-bar{bottom:calc(88px + env(safe-area-inset-bottom))}
+.new-day-btn{margin-top:12px;background:#fff8e6;color:#7a3b12;border:2px solid var(--gold);box-shadow:none}
+.new-day-btn small{display:block;font-weight:700;font-size:13px;color:var(--muted);margin-top:3px}
+.items-new-day{margin-top:10px}
+.new-day-dialog{border:0;border-radius:20px;padding:0;width:min(92vw,430px);max-height:calc(100dvh - 36px);background:var(--paper);color:var(--ink);box-shadow:0 24px 70px rgba(0,0,0,.35)}
+.new-day-dialog::backdrop{background:rgba(16,43,30,.62)}
+.new-day-box{padding:20px}
+.new-day-box h2{margin:0 0 10px;font-size:23px;color:var(--green)}
+.new-day-box p{margin:0 0 12px;line-height:1.55}
+.new-day-warning{display:none;background:#fff4cf;border:1.5px solid #e2c66d;border-radius:14px;padding:12px;margin:12px 0;font-weight:700;color:#6d4f0e;line-height:1.5}
+.new-day-warning.show{display:block}
+.new-day-actions{display:grid;gap:10px;margin-top:16px}
+.new-day-actions .btn{white-space:normal}
 @media(max-width:380px){
   main{padding-left:12px;padding-right:12px}
   .card{padding:15px}
@@ -527,6 +539,7 @@ main{padding-bottom:calc(122px + env(safe-area-inset-bottom))}
           Save Day<small>Saved + sync on login</small>
         </button>
       </div>
+      <button class="btn new-day-btn" id="homeNewDayBtn" type="button">New Day<small>Clear current bills and analytics, then scan today's diary</small></button>
       <p class="msg" id="homeMsg" aria-live="polite"></p>
 
       <div class="card" id="scanCard">
@@ -603,6 +616,7 @@ main{padding-bottom:calc(122px + env(safe-area-inset-bottom))}
       <div class="card">
         <h2>Items</h2>
         <div class="notice">Check every item name, price and payment before saving.</div>
+        <button class="btn new-day-btn items-new-day" id="itemsNewDayBtn" type="button">New Day<small>Reset current bills and analytics</small></button>
         <label for="searchInput">Item search</label>
         <input id="searchInput" type="search" placeholder="Item or person name">
         <h3>Add an item quickly</h3>
@@ -620,7 +634,7 @@ main{padding-bottom:calc(122px + env(safe-area-inset-bottom))}
           <button class="btn light" id="addGroupBtn" type="button">+ New Bill</button>
         </div>
         <button class="btn items-save" id="itemsSaveBtn" type="button">Save Day</button>
-        <button class="btn light" id="clearRowsBtn" type="button" style="margin-top:10px">New Day / Clear Items</button>
+        <button class="btn new-day-btn" id="clearRowsBtn" type="button" style="margin-top:10px">New Day</button>
         <p class="msg" id="rowMsg" aria-live="polite"></p>
       </div>
     </section>
@@ -817,6 +831,20 @@ main{padding-bottom:calc(122px + env(safe-area-inset-bottom))}
     © 2027 Star's Cafe · Private sales diary
   </footer>
 
+  <dialog class="new-day-dialog" id="newDayDialog" aria-labelledby="newDayTitle" aria-describedby="newDayText">
+    <div class="new-day-box">
+      <h2 id="newDayTitle">Start New Day?</h2>
+      <p id="newDayText">This clears current bills on screen. Saved history, credit hisaab, payments and cash entries will not be deleted.</p>
+      <p>Current Items and current-day Home/Analysis totals will reset to zero for today's date. Scan pages on screen will also be cleared.</p>
+      <div class="new-day-warning" id="newDayWarning" role="alert"></div>
+      <div class="new-day-actions">
+        <button class="btn goldbtn" id="newDaySaveFirstBtn" type="button">Save Day First</button>
+        <button class="btn danger" id="newDayClearBtn" type="button">Clear Anyway</button>
+        <button class="btn light" id="newDayCancelBtn" type="button">Cancel</button>
+      </div>
+    </div>
+  </dialog>
+
   <nav class="bottomnav" aria-label="Main">
     <button class="navbtn active" type="button" data-view="home">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
@@ -857,6 +885,9 @@ const cashKey='starsCafeCashCollectedV1';
 const draftKey='starsCafeSalesDraftV1';
 let draftReady=false;
 let currentView='home';
+let currentDayReset=false;
+let newDayStartedAt='';
+let lastDraftSavedAt='';
 function loadCashEntries(){ try{return JSON.parse(localStorage.getItem(cashKey)||'{}');}catch{return {};} }
 function loadPeople(){ try{return JSON.parse(localStorage.getItem(peopleKey)||'[]');}catch{return [];} }
 function savePeople(list){ localStorage.setItem(peopleKey,JSON.stringify(list)); }
@@ -889,13 +920,16 @@ $('dateChip').textContent=new Date().toLocaleDateString('en-IN',{day:'numeric',m
 function persistDraft(){
   if(!draftReady) return;
   try{
+    lastDraftSavedAt=new Date().toISOString();
     localStorage.setItem(draftKey,JSON.stringify({
       date:$('saleDate').value||todayISO(),
       rows:rows,
       view:currentView,
       analysisDate:$('analysisDate').value||'',
       analysisDateSelected:analysisDateSelected,
-      savedAt:new Date().toISOString()
+      currentDayReset:currentDayReset,
+      newDayStartedAt:newDayStartedAt,
+      savedAt:lastDraftSavedAt
     }));
   }catch(e){ /* storage full/blocked: saved days still work */ }
 }
@@ -914,6 +948,9 @@ function restoreDraft(){
     if(draft.date) $('saleDate').value=draft.date;
     if(draft.analysisDate) $('analysisDate').value=draft.analysisDate;
     analysisDateSelected=!!draft.analysisDateSelected;
+    currentDayReset=!!draft.currentDayReset && !draft.rows.some(r=>(r.item||'').trim() && +r.amount>0);
+    newDayStartedAt=draft.newDayStartedAt||'';
+    lastDraftSavedAt=draft.savedAt||'';
     currentView=(draft.view==='credit-person')?'credit':(draft.view||'home');
   } else if(saved[todayISO()] && saved[todayISO()].rows && saved[todayISO()].rows.length){
     rows=structuredClone(saved[todayISO()].rows);
@@ -960,7 +997,7 @@ function renderCashEntrySummary(){
   const box=$('cashEntrySaved'); if(!box) return;
   const date=$('cashEntryDate').value||$('saleDate').value||todayISO();
   const entered=cashEntryFor(date);
-  const diaryCash=statusTotalsFor(rowsForDate(date)).cash;
+  const diaryCash=statusTotalsFor(rowsForDate(date,true)).cash;
   if(entered===null){
     box.textContent='No cash entry saved for '+prettyDate(date)+' yet. Diary cash for this date: '+money(diaryCash)+'.';
     return;
@@ -1009,7 +1046,7 @@ function renderCashPage(){
   }
   const makeRow=date=>{
     const amount=+entries[date].amount||0;
-    const diaryCash=statusTotalsFor(rowsForDate(date)).cash;
+    const diaryCash=statusTotalsFor(rowsForDate(date,true)).cash;
     const diff=amount-diaryCash;
     const row=document.createElement('button'); row.type='button';
     row.className='cash-history-row'+(date===selected?' selected':'');
@@ -1228,18 +1265,26 @@ function renderRows(){
 }
 
 function totals(list){
-  const groups=new Set(list.map(r=>r.group));
-  const total=list.reduce((s,r)=>s+(+r.amount||0),0);
-  const qty=list.reduce((s,r)=>s+(+r.qty||0),0);
+  const counted=(list||[]).filter(r=>+r.amount>0);
+  const groups=new Set(counted.map(r=>r.group));
+  const total=counted.reduce((s,r)=>s+(+r.amount||0),0);
+  const qty=counted.reduce((s,r)=>s+(+r.qty||0),0);
   return {total,qty,bills:groups.size,avg:groups.size?total/groups.size:0};
 }
 
 function analysisDateValue(){ return $('analysisDate').value || $('saleDate').value || todayISO(); }
-function rowsForDate(date){
+function hasRealRows(list){ return (list||rows).some(r=>(r.item||'').trim() && +r.amount>0); }
+function isCurrentDayReset(){
+  return currentDayReset && !hasRealRows(rows);
+}
+function rowsForDate(date,useSavedFallback=false){
   const saved=loadSaved();
   if(date===$('saleDate').value){
-    const hasReal=rows.some(r=>(r.item||'').trim() && +r.amount>0);
-    if(hasReal) return rows;
+    if(hasRealRows(rows)) return rows;
+    /* After New Day, current Items/Home/Analysis stay at zero even if
+       today was saved earlier. Saved history is still available when
+       useSavedFallback is true (History and Cash pages). */
+    if(isCurrentDayReset() && !useSavedFallback) return [];
     if(saved[date] && saved[date].rows && saved[date].rows.length) return saved[date].rows;
     return rows;
   }
@@ -1256,6 +1301,7 @@ function prettyDate(date){
   return new Date(date+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
 }
 function renderAnalysis(){
+  if(currentDayReset && hasRealRows(rows)) currentDayReset=false;
   persistDraftSoon();
   const home=totals(rows);
   $('sumTotal').textContent=money(home.total);
@@ -1273,8 +1319,8 @@ function renderAnalysis(){
   const saleD=new Date(($('saleDate').value||todayISO())+'T00:00:00'); saleD.setDate(saleD.getDate()-1);
   const yISO=new Date(saleD.getTime()-saleD.getTimezoneOffset()*60000).toISOString().slice(0,10);
   const yRows=rowsForDate(yISO);
-  let homeNote=homeTop?('Top item today: '+homeTop[0]+' ('+homeTop[1]+').'):'';
-  if(yRows.length){ const yd=home.total-totals(yRows).total; homeNote+=(homeNote?' ':'')+'Yesterday: '+money(totals(yRows).total)+' ('+(yd>=0?money(yd)+' more today':money(-yd)+' less today')+').'; }
+  let homeNote=isCurrentDayReset()?'New day started. Scan today\'s diary pages.':(homeTop?('Top item today: '+homeTop[0]+' ('+homeTop[1]+').'):'');
+  if(!isCurrentDayReset() && yRows.length){ const yd=home.total-totals(yRows).total; homeNote+=(homeNote?' ':'')+'Yesterday: '+money(totals(yRows).total)+' ('+(yd>=0?money(yd)+' more today':money(-yd)+' less today')+').'; }
   $('homeNote').textContent=homeNote;
   const aDate=analysisDateValue();
   const yBtnDate=new Date(); yBtnDate.setDate(yBtnDate.getDate()-1);
@@ -1283,11 +1329,14 @@ function renderAnalysis(){
   $('analysisTodayBtn').setAttribute('aria-pressed',aDate===todayISO()?'true':'false');
   $('analysisYesterdayBtn').classList.toggle('active',aDate===yBtnISO);
   $('analysisYesterdayBtn').setAttribute('aria-pressed',aDate===yBtnISO?'true':'false');
-  const aRows=rowsForDate(aDate);
+  const resetAnalysis=isCurrentDayReset() && aDate===$('saleDate').value;
+  const aRows=rowsForDate(aDate,false);
   const t=totals(aRows);
-  $('analysisDateLabel').textContent=aRows.length
-    ? 'Showing hisaab for '+prettyDate(aDate)+(aDate===$('saleDate').value?' (current items, save the day to keep it)':' (saved day)')
-    : 'No saved record for '+prettyDate(aDate)+'. Scan that date and Save Day first.';
+  $('analysisDateLabel').textContent=resetAnalysis
+    ? 'New day started for '+prettyDate(aDate)+'. Current items and analytics are reset. Saved history is safe.'
+    : (aRows.length
+      ? 'Showing hisaab for '+prettyDate(aDate)+(aDate===$('saleDate').value?' (current items, save the day to keep it)':' (saved day)')
+      : 'No saved record for '+prettyDate(aDate)+'. Scan that date and Save Day first.');
   $('totalSales').textContent=money(t.total);
   $('billCount').textContent=t.bills;
   $('qtyCount').textContent=t.qty;
@@ -1309,7 +1358,9 @@ function renderAnalysis(){
   const last7=Object.keys(dayMap).filter(d=>d<=aDate).sort().reverse().slice(0,7)
     .map(d=>({date:d,total:totals(dayMap[d].rows||[]).total})).filter(x=>x.total>0);
   let compare='';
-  if(prevRows.length){
+  if(resetAnalysis){
+    compare='New day started. Current-day analytics are reset to zero. Saved history, credit hisaab, payments and cash entries are safe.';
+  } else if(prevRows.length){
     const prevTotal=totals(prevRows).total;
     const diff=t.total-prevTotal;
     const pct=prevTotal?Math.round(diff/prevTotal*100):0;
@@ -1317,12 +1368,12 @@ function renderAnalysis(){
   } else {
     compare='No record for previous day ('+prettyDate(prevISO)+'), so comparison is not available.';
   }
-  if(last7.length){
+  if(!resetAnalysis && last7.length){
     const sum7=last7.reduce((x,y)=>x+y.total,0);
     const best=[...last7].sort((a,b)=>b.total-a.total)[0];
     compare+=' Last '+last7.length+' saved day'+(last7.length===1?'':'s')+': '+money(sum7)+' total, average '+money(sum7/last7.length)+'/day. Best day: '+prettyDate(best.date)+' at '+money(best.total)+'.';
   }
-  if(statusTotals.check>0) compare+=' Warning: '+money(statusTotals.check)+' is still in Check. Fix it before closing the day.';
+  if(!resetAnalysis && statusTotals.check>0) compare+=' Warning: '+money(statusTotals.check)+' is still in Check. Fix it before closing the day.';
   $('compareBox').textContent=compare;
 
   const byPerson=new Map();
@@ -1387,6 +1438,14 @@ function savePersonDetails(name,phone,reminder){
   people.push({name,phone:phone?cleanPhone(phone).slice(-10):(old.phone||''),reminder:reminder||old.reminder||''});
   savePeople(people);
 }
+function savedCurrentCreditRows(){
+  /* Credit hisaab must survive New Day. Current rows normally replace
+     the saved copy of the same date to avoid double counting, but after
+     a reset (or with no current bills) the saved copy still counts. */
+  if(hasRealRows(rows)) return [];
+  const cur=$('saleDate').value||todayISO();
+  return ((loadSaved()[cur]||{}).rows)||[];
+}
 function creditEntriesFor(name){
   const target=String(name||'').trim().toLowerCase();
   const byDate=new Map(); let totalCredit=0,totalPaid=0;
@@ -1399,7 +1458,7 @@ function creditEntriesFor(name){
     add(date,{kind:'credit',bill:r.group,qty:+r.qty||0,item:(r.item||'').trim()||'Item',amount:+r.amount||0,due,paidAmount:+r.paidAmount||0,status:normStatus(r.status),note:(r.note||'').trim()});
   }); };
   const cur=$('saleDate').value||todayISO();
-  scanRows(cur,rows);
+  scanRows(cur,rows.concat(savedCurrentCreditRows()));
   const saved=loadSaved();
   Object.keys(saved).forEach(date=>{ if(date!==cur) scanRows(date,saved[date].rows||[]); });
   if(target) loadPayments().forEach(pay=>{
@@ -1486,6 +1545,10 @@ function creditByPerson(){
     const name=(r.person||'').trim();
     if(name) get(name).today+=dueOf(r);
   });
+  savedCurrentCreditRows().forEach(r=>{
+    const name=(r.person||'').trim();
+    if(name) get(name).previous+=dueOf(r);
+  });
   const saved=loadSaved(); const cur=$('saleDate').value;
   Object.keys(saved).forEach(date=>{
     if(date===cur) return;
@@ -1503,7 +1566,7 @@ function creditByPerson(){
 }
 function unnamedDue(){
   let due=0;
-  rows.forEach(r=>{ if(!(r.person||'').trim()) due+=dueOf(r); });
+  rows.concat(savedCurrentCreditRows()).forEach(r=>{ if(!(r.person||'').trim()) due+=dueOf(r); });
   const saved=loadSaved(); const cur=$('saleDate').value;
   Object.keys(saved).forEach(date=>{ if(date===cur) return;
     (saved[date].rows||[]).forEach(r=>{ if(!(r.person||'').trim()) due+=dueOf(r); }); });
@@ -1611,6 +1674,7 @@ function renderHistory(){
     left.append(b,small);
     const load=document.createElement('button'); load.type='button'; load.className='open-btn'; load.textContent='Open';
     load.onclick=()=>{
+      currentDayReset=false;
       rows=structuredClone(saved[date].rows||[]); $('saleDate').value=date;
       $('saleDate').dispatchEvent(new Event('change'));
       renderRows(); renderAnalysis(); showView('items');
@@ -1655,7 +1719,7 @@ function renderHistoryDate(){
   $('historyTodayBtn').setAttribute('aria-pressed',date===todayISO()?'true':'false');
   $('historyYesterdayBtn').classList.toggle('active',date===yISO);
   $('historyYesterdayBtn').setAttribute('aria-pressed',date===yISO?'true':'false');
-  const list=rowsForDate(date);
+  const list=rowsForDate(date,true);
   const box=$('historyDateResult');
   const openBtn=$('historyOpenBtn');
   if(!list.length){
@@ -1670,9 +1734,17 @@ function renderHistoryDate(){
 }
 function openHistoryDate(){
   const date=historyDateValue();
+  if(date===$('saleDate').value && isCurrentDayReset()){
+    const saved=loadSaved();
+    if(saved[date] && (saved[date].rows||[]).length){
+      currentDayReset=false;
+      rows=structuredClone(saved[date].rows);
+    }
+  }
   if(date!==$('saleDate').value){
     const saved=loadSaved();
     if(!saved[date] || !(saved[date].rows||[]).length){ setMsg('historyMsg','No record for '+prettyDate(date)+'.',false); return; }
+    currentDayReset=false;
     rows=structuredClone(saved[date].rows);
     $('saleDate').value=date;
     $('saleDate').dispatchEvent(new Event('change'));
@@ -1889,16 +1961,18 @@ function download(name,content,type){
 
 function saveDay(msgId){
   const date=$('saleDate').value;
-  if(!date){setMsg(msgId,'Choose a date first.',false);return;}
+  if(!date){setMsg(msgId,'Choose a date first.',false);return false;}
   const clean=rows.filter(r=>r.item.trim() && +r.amount>0);
-  if(!clean.length){setMsg(msgId,'Add at least one item with a price.',false);return;}
+  if(!clean.length){setMsg(msgId,'Add at least one item with a price.',false);return false;}
   const saved=loadSaved();
-  if(saved[date] && !confirm('A record already exists for '+date+'. Save over it?')) return;
+  if(saved[date] && !confirm('A record already exists for '+date+'. Save over it?')) return false;
   saved[date]={savedAt:new Date().toISOString(),rows:structuredClone(clean)};
   localStorage.setItem(storageKey,JSON.stringify(saved));
-  rows=structuredClone(clean); 
-renderRows(); renderAnalysis(); renderHistory(); updateReportVisibility();
+  rows=structuredClone(clean);
+  currentDayReset=false;
+  renderRows(); renderAnalysis(); renderHistory(); updateReportVisibility(); persistDraft();
   setMsg(msgId,'Saved. Total for '+date+': '+money(totals(clean).total)+'.');
+  return true;
 }
 
   $('creditPersonBack').onclick=()=>showView('credit');
@@ -2341,6 +2415,7 @@ $('scanBtn').onclick=async()=>{
     } else {
       rows=scannedAll;
     }
+    currentDayReset=false;
     $('scanPinInput').value=''; refreshPinHelp();
     $('searchInput').value='';
     renderRows(); renderAnalysis(); showView('items');
@@ -2406,12 +2481,121 @@ $('addPersonBtn').onclick=()=>{
   $('creditName').value=''; $('creditPhone').value='';
   renderAnalysis(); setMsg('personMsg',name+' added. Select this name on an item and tap Credit.');
 };
-$('clearRowsBtn').onclick=()=>{
-  if(!confirm('Clear today items and start a new day? Saved days and credit people will stay.')) return;
-  rows=[{group:1,qty:1,item:'',amount:0,status:'check',note:'',person:''}];
+function normalizedRowsForCompare(list){
+  return (list||[]).filter(r=>(r.item||'').trim() && +r.amount>0).map(r=>({
+    group:+r.group||1,
+    qty:+r.qty||0,
+    item:String(r.item||'').trim(),
+    amount:+r.amount||0,
+    status:normStatus(r.status),
+    person:String(r.person||'').trim(),
+    note:String(r.note||'').trim(),
+    paidAmount:+r.paidAmount||0,
+    paidMode:String(r.paidMode||''),
+    scanPage:+r.scanPage||0
+  }));
+}
+function hasUnsavedBills(){
+  const clean=normalizedRowsForCompare(rows);
+  if(!clean.length) return false;
+  const date=$('saleDate').value||todayISO();
+  const savedRows=normalizedRowsForCompare((loadSaved()[date]||{}).rows||[]);
+  return JSON.stringify(clean)!==JSON.stringify(savedRows);
+}
+function clearScanPagesForNewDay(){
+  selectedPhotos=[];
+  previewIndex=0;
+  appendNextPhoto=false;
+  $('cameraInput').value='';
+  $('galleryInput').value='';
+  renderPhotoPreview();
+  setMsg('scanMsg','New day started. Choose today\'s diary pages to scan.');
+}
+function startNewDay(options={}){
+  const today=todayISO();
+  const startedAt=options.startedAt||new Date().toISOString();
+  rows=[];
+  currentDayReset=true;
+  newDayStartedAt=startedAt;
+  $('saleDate').value=today;
+  $('analysisDate').value=today;
+  analysisDateSelected=true;
+  $('cashEntryDate').value=today;
+  $('historyDate').value=today;
+  $('dateChip').textContent=new Date(today+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});
   $('searchInput').value='';
-  renderRows(); renderAnalysis(); setMsg('rowMsg','New day started. Add items or scan the diary.');
+  $('quickItem').value='';
+  $('quickAmount').value='';
+  $('quickQty').value='1';
+  clearScanPagesForNewDay();
+  loadCashEntryIntoBox();
+  renderRows();
+  renderAnalysis();
+  renderHistory();
+  updateReportVisibility();
+  persistDraft();
+  showView('home');
+  const text='New day started for '+prettyDate(today)+'. Current bills and analytics are reset. Saved history, credit hisaab, payments and cash entries are safe. Scan today\'s diary pages.';
+  setMsg('homeMsg',text);
+  setMsg('rowMsg',text);
+  if(!options.remote){
+    window.dispatchEvent(new CustomEvent('stars-cafe:new-day',{detail:{date:today,startedAt}}));
+  }
+  setTimeout(()=>$('scanCard').scrollIntoView({behavior:reduceMotion?'auto':'smooth',block:'start'}),80);
+  return true;
+}
+/* A New Day started on the other logged-in device clears only this
+   device's older current draft. Saved Firestore history is untouched.
+   If this device was edited after that reset, its newer work is kept. */
+window.applyRemoteNewDay=function(date,startedAt){
+  if(!date || !startedAt || date!==todayISO()) return false;
+  if(startedAt===newDayStartedAt) return false;
+  if(lastDraftSavedAt && startedAt<=lastDraftSavedAt) return false;
+  return startNewDay({remote:true,startedAt});
 };
+let newDayReturnFocus=null;
+function closeNewDayDialog(){
+  const dialog=$('newDayDialog');
+  if(dialog.open) dialog.close();
+  if(newDayReturnFocus && document.contains(newDayReturnFocus)) newDayReturnFocus.focus();
+}
+function openNewDayDialog(){
+  if(document.body.classList.contains('auth-locked')) return;
+  if(typeof scanRunning!=='undefined' && scanRunning){
+    setMsg(currentView==='items'?'rowMsg':'homeMsg','Scan is running. Stop or finish the scan first, then tap New Day.',false);
+    return;
+  }
+  const unsaved=hasUnsavedBills();
+  const warning=$('newDayWarning');
+  warning.textContent=unsaved
+    ? 'Warning: current bills are not saved. Tap Save Day First to keep them in History, or Clear Anyway to remove them from the screen.'
+    : '';
+  warning.classList.toggle('show',unsaved);
+  $('newDaySaveFirstBtn').style.display=unsaved?'block':'none';
+  $('newDayClearBtn').textContent=unsaved?'Clear Anyway':'Start New Day';
+  newDayReturnFocus=document.activeElement;
+  const dialog=$('newDayDialog');
+  if(typeof dialog.showModal==='function') dialog.showModal();
+  else dialog.setAttribute('open','');
+  setTimeout(()=>$(unsaved?'newDaySaveFirstBtn':'newDayClearBtn').focus(),30);
+}
+$('homeNewDayBtn').onclick=openNewDayDialog;
+$('itemsNewDayBtn').onclick=openNewDayDialog;
+$('clearRowsBtn').onclick=openNewDayDialog;
+$('newDayCancelBtn').onclick=closeNewDayDialog;
+$('newDayClearBtn').onclick=()=>{
+  closeNewDayDialog();
+  startNewDay();
+};
+$('newDaySaveFirstBtn').onclick=()=>{
+  const msgId=currentView==='items'?'rowMsg':'homeMsg';
+  if(!saveDay(msgId)) return;
+  closeNewDayDialog();
+  startNewDay();
+};
+$('newDayDialog').addEventListener('click',event=>{
+  if(event.target===$('newDayDialog')) closeNewDayDialog();
+});
 $('csvBtn').onclick=()=>{
   const esc=v=>{let t=String(v??''); if(/^[=+\-@\t\r]/.test(t)) t="'"+t; return '"'+t.replaceAll('"','""')+'"';};
   const lines=[['Date','Bill','Person','Qty','Item','Amount','Payment','Paid Amount','Due','Note'].join(',')];
@@ -2426,7 +2610,7 @@ $('backupBtn').onclick=()=>{
 };
 $('deleteAllBtn').onclick=()=>{
   if(confirm('Delete all saved data? This cannot be undone.')){
-    localStorage.removeItem(storageKey); localStorage.removeItem(payKey); localStorage.removeItem(oldPayKey); localStorage.removeItem(peopleKey); localStorage.removeItem(cashKey); localStorage.removeItem(draftKey); localStorage.removeItem('starsCafeScanPin'); rows=[]; persistDraft(); loadCashEntryIntoBox(); renderRows(); renderHistory(); renderAnalysis(); setMsg('historyMsg','Saved data deleted.');
+    localStorage.removeItem(storageKey); localStorage.removeItem(payKey); localStorage.removeItem(oldPayKey); localStorage.removeItem(peopleKey); localStorage.removeItem(cashKey); localStorage.removeItem(draftKey); localStorage.removeItem('starsCafeScanPin'); rows=[]; currentDayReset=false; newDayStartedAt=''; persistDraft(); loadCashEntryIntoBox(); renderRows(); renderHistory(); renderAnalysis(); setMsg('historyMsg','Saved data deleted.');
   }
 };
 
@@ -2452,7 +2636,7 @@ setTimeout(()=>{
    The scan PIN is never synced. */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import { getFirestore, collection, doc, getDocs, getDoc, writeBatch, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import { getFirestore, collection, doc, getDocs, getDoc, setDoc, writeBatch, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAGQAaZUCSZEEcXgfDqpwwup59Ee-C5Dl4",
@@ -2591,7 +2775,8 @@ function refreshUiFromLocal(){
   const date = document.getElementById('saleDate').value || todayISO();
   const saved = loadSaved();
   const hasCurrent = rows.some(r => (r.item||'').trim() && +r.amount > 0);
-  if(!hasCurrent && saved[date] && saved[date].rows && saved[date].rows.length){
+  const resetActive = typeof currentDayReset !== 'undefined' && currentDayReset && !hasCurrent;
+  if(!hasCurrent && !resetActive && saved[date] && saved[date].rows && saved[date].rows.length){
     rows = structuredClone(saved[date].rows);
   }
   renderRows(); renderAnalysis(); renderHistory(); loadCashEntryIntoBox();
@@ -2708,7 +2893,32 @@ function startListeners(uid){
   unsubscribers.push(onSnapshot(collection(db,'users',uid,'days'), ()=>{ if(firstDays){firstDays=false;return;} onRemote(); }, ()=>{}));
   unsubscribers.push(onSnapshot(doc(db,'users',uid,'meta','credit'), ()=>{ if(firstMeta){firstMeta=false;return;} onRemote(); }, ()=>{}));
   unsubscribers.push(onSnapshot(doc(db,'users',uid,'meta','cash'), ()=>{ if(firstCash){firstCash=false;return;} onRemote(); }, ()=>{}));
+  unsubscribers.push(onSnapshot(doc(db,'users',uid,'meta','current'), snap=>{
+    if(!snap.exists() || !syncUser || syncUser.uid !== uid) return;
+    const current = snap.data() || {};
+    if(current.currentDayReset && typeof window.applyRemoteNewDay === 'function'){
+      window.applyRemoteNewDay(current.date, current.newDayStartedAt);
+    }
+  }, ()=>{}));
 }
+/* New Day sync: only a small current-state marker is synced. It never
+   deletes saved days, credit, payments, people or cash entries. The
+   other device applies it only if its current draft is older. */
+window.addEventListener('stars-cafe:new-day', async event=>{
+  if(!syncUser) return;
+  const detail = event.detail || {};
+  try{
+    await setDoc(doc(db,'users',syncUser.uid,'meta','current'), {
+      date: detail.date || todayISO(),
+      rows: [],
+      currentDayReset: true,
+      newDayStartedAt: detail.startedAt || new Date().toISOString(),
+      updatedAt: serverTimestamp()
+    }, {merge:true});
+  }catch(err){
+    setSyncStatus('<b>New Day is done on this device.</b> Sync marker could not be sent: ' + syncErrorText(err));
+  }
+});
 function paintAuth(user){
   /* Compulsory entry: diary stays locked until a user is logged in. */
   document.body.classList.toggle('auth-locked', !user);

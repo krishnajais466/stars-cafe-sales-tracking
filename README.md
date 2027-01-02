@@ -124,3 +124,11 @@ Pattern from the owner's confirmed shortcuts: flavour initial(s) + category word
 - Cash page: the Day Before Yesterday button is removed. Date buttons are now Today, Yesterday and Select Date. Select Date opens the date picker; choose any date to see that day's cash collected, diary cash and difference, and to make or update that date's entry. Saving still clears the amount box.
 - Analysis has a Summary maker for the selected date (Today, Yesterday or any custom date, as before). After a date is selected, a ready summary preview shows that day's total sales, bills, quantity, average bill, diary cash, actual cash collected entry with difference, online received, credit today with credit-by-name list, Check amount if any, and top 5 items.
 - Send Summary on WhatsApp opens WhatsApp with only that summary text ready; choose the chat and tap Send. Copy Summary copies the same text. Download PDF and Send PDF on WhatsApp remain for the full order-wise hisaab PDF.
+
+## New Day reset
+
+- Home and Items have a clear New Day button. Tapping it asks for confirmation in English before anything is cleared.
+- If current bills are unsaved, the warning offers Save Day First or Clear Anyway. Cancel keeps everything on screen.
+- After confirmation, the date becomes today, current Items/bills and selected scan pages clear, and current-day Home/Analysis totals reset to zero, ready to scan the new diary pages.
+- Saved history, credit hisaab, payments, credit people and cash entries are not deleted. A saved day for today remains in History and can be opened again from there.
+- After login, a small current-state reset marker syncs through Firestore `users/{uid}/meta/current`, so the other device clears only its older current draft. Newer edits made on that device after the reset are kept. The scan PIN still never syncs.
