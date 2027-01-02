@@ -518,7 +518,7 @@ main{padding-bottom:calc(122px + env(safe-area-inset-bottom))}
           <div><span>Average bill</span><b id="sumAvg">₹0</b></div>
         </div>
         <div class="pay-strip" aria-label="Today cash online and credit">
-          <div><span>Cash collected</span><b id="sumCash">₹0</b></div>
+          <div><span>Cash received</span><b id="sumCash">₹0</b></div>
           <div><span>Online received</span><b id="sumOnline">₹0</b></div>
           <div class="pay-credit"><span>Credit today</span><b id="sumCreditToday">₹0</b></div>
         </div>
@@ -1236,7 +1236,7 @@ function renderRows(){
         seg.querySelectorAll('button').forEach(x=>{x.className='';x.setAttribute('aria-pressed','false');});
         b.setAttribute('aria-pressed','true'); b.className='on-'+value;
         paidRow.style.display=value==='partial'?'flex':'none';
-        showDue(); renderAnalysis();
+        showDue(); $('analysisDate').value=$('saleDate').value; renderAnalysis(); updateReportVisibility(); persistDraft();
       };
       seg.append(b);
     });
@@ -1249,7 +1249,8 @@ function renderRows(){
     paidInput.value=allInGroup.reduce((sum,r)=>sum+(+r.paidAmount||0),0);
     paidInput.setAttribute('aria-label','Partial paid amount rupees for bill '+group);
     const dueText=document.createElement('span'); dueText.className='due';
-    const showDue=()=>{ dueText.textContent='Due '+money(allInGroup.reduce((sum,r)=>sum+dueOf(r),0)); };
+    const countedText=document.createElement('span'); countedText.className='paid-mode-label';
+    const showDue=()=>{ dueText.textContent='Due '+money(allInGroup.reduce((sum,r)=>sum+dueOf(r),0)); const paidNow=allInGroup.reduce((sum,r)=>sum+Math.min(+r.amount||0,+r.paidAmount||0),0); countedText.textContent=paidNow?'₹'+paidNow.toLocaleString('en-IN')+' counted in '+paidModeLabel(allInGroup[0]):'Enter paid amount'; };
     paidInput.oninput=()=>{
       // Split the order's paid amount across its items, first items first.
       let left=Math.max(0,+paidInput.value||0);
@@ -1257,7 +1258,7 @@ function renderRows(){
         r.status='partial'; if(!r.paidMode) r.paidMode='cash';
         r.paidAmount=Math.min(+r.amount||0,left); left-=r.paidAmount;
       });
-      showDue(); renderAnalysis();
+      showDue(); $('analysisDate').value=$('saleDate').value; renderAnalysis(); updateReportVisibility();
     };
     showDue();
     const modeLabel=document.createElement('span'); modeLabel.className='paid-mode-label'; modeLabel.textContent='Paid mode';
@@ -1266,11 +1267,11 @@ function renderRows(){
     const paintMode=()=>{ const mode=paidModeOf(allInGroup[0]); modeSeg.querySelectorAll('button').forEach(x=>{ const on=x.dataset.mode===mode; x.className=on?'on-'+mode:''; x.setAttribute('aria-pressed',on?'true':'false'); }); };
     [['cash','Cash'],['online','Online']].forEach(([value,text])=>{
       const b=document.createElement('button'); b.type='button'; b.textContent=text; b.dataset.mode=value;
-      b.onclick=()=>{ allInGroup.forEach(r=>{ r.status='partial'; r.paidMode=value; }); paintMode(); showDue(); renderAnalysis(); };
+      b.onclick=()=>{ allInGroup.forEach(r=>{ r.status='partial'; r.paidMode=value; }); paintMode(); showDue(); $('analysisDate').value=$('saleDate').value; renderAnalysis(); updateReportVisibility(); persistDraft(); };
       modeSeg.append(b);
     });
     paintMode();
-    paidRow.append(paidLabel,paidInput,modeLabel,modeSeg,dueText);
+    paidRow.append(paidLabel,paidInput,modeLabel,modeSeg,dueText,countedText);
 
     sub.append(chip,personRow,note,seg,paidRow);
     foot.append(sub);
