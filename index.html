@@ -136,8 +136,13 @@ input,select{width:100%;min-height:50px;padding:11px 12px;border:1px solid #a99f
 .seg button.on-pending{background:#fff4cf;border-color:var(--gold);color:var(--gold2)}
 .seg button.on-check{background:#fdecec;border-color:var(--red);color:var(--red)}
 .seg button.on-partial{background:#fff4cf;border-color:var(--gold);color:var(--gold2)}
-.paid-row{display:flex;align-items:center;gap:8px;grid-column:1/-1;font-size:13px;font-weight:700}
+.paid-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;grid-column:1/-1;font-size:13px;font-weight:700}
 .paid-row input{width:110px}
+.paid-mode-label{color:var(--muted)}
+.paid-mode-seg{display:inline-flex;gap:6px}
+.paid-mode-seg button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+.paid-mode-seg button.on-cash{background:#e7f4ec;border-color:var(--green);color:var(--green2)}
+.paid-mode-seg button.on-online{background:#e8f0fe;border-color:#315f9f;color:#244a7d}
 .paid-row .due{color:#7a3b12}
 .row-bottom{display:flex;gap:9px;margin-top:10px}
 .row-bottom input{flex:1;min-height:46px}
@@ -544,7 +549,7 @@ main{padding-bottom:calc(122px + env(safe-area-inset-bottom))}
 
       <div class="card" id="scanCard">
         <h2>Diary scan</h2>
-        <div class="notice"><b>How to read the diary:</b> Left number = quantity. Middle = item. Right = price. <b>Paid</b> = Cash. <b>Paid On / On / Online</b> = Online. <b>Any name written</b> (Bank, Bike, Sushant, F3, Office) = Credit under that name, never Cash/Online. <b>No Paid written</b> = Credit. <b>Partial Paid</b> = some paid, rest due. The line you draw after every order = new bill.</div>
+        <div class="notice"><b>How to read the diary:</b> Left number = quantity. Middle = item. Right = price. <b>Paid</b> = Cash. <b>Paid On / On / Online</b> = Online. <b>Any name written</b> (Bank, Bike, Sushant, F3, Office) = Credit under that name, never Cash/Online. <b>No Paid written</b> = Credit. <b>Partial Paid</b> = some paid, rest due. Paid 50 = partial Cash, Paid 50 On = partial Online. Paid mode can be changed in Items. The line you draw after every order = new bill.</div>
 
         <label for="saleDate">Sales date</label>
         <input id="saleDate" type="date">
@@ -896,6 +901,9 @@ function phoneFor(name){ const f=loadPeople().find(x=>x.name.toLowerCase()===Str
 function loadPayments(){ try{return JSON.parse(localStorage.getItem(payKey)||localStorage.getItem(oldPayKey)||'[]');}catch{return [];} }
 function normStatus(st){ if(st==='pending'||st==='udhar') return 'credit'; if(st==='paid') return 'cash'; return ['cash','online','credit','check','partial'].includes(st)?st:'check'; }
 function dueOf(r){ const st=normStatus(r.status); if(st==='credit') return +r.amount||0; if(st==='partial') return Math.max(0,(+r.amount||0)-(+r.paidAmount||0)); return 0; }
+function paidModeOf(r){ return String(r&&r.paidMode||'').toLowerCase()==='online'?'online':'cash'; }
+function paidModeLabel(r){ return paidModeOf(r)==='online'?'Online':'Cash'; }
+function partialPaidByMode(list){ const out={cash:0,online:0}; (list||[]).forEach(r=>{ if(normStatus(r.status)==='partial') out[paidModeOf(r)]+=Math.min(+r.amount||0,+r.paidAmount||0); }); return out; }
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function loadSaved(){
@@ -1252,7 +1260,17 @@ function renderRows(){
       showDue(); renderAnalysis();
     };
     showDue();
-    paidRow.append(paidLabel,paidInput,dueText);
+    const modeLabel=document.createElement('span'); modeLabel.className='paid-mode-label'; modeLabel.textContent='Paid mode';
+    const modeSeg=document.createElement('span'); modeSeg.className='paid-mode-seg';
+    modeSeg.setAttribute('role','group'); modeSeg.setAttribute('aria-label','Partial paid mode for bill '+group);
+    const paintMode=()=>{ const mode=paidModeOf(allInGroup[0]); modeSeg.querySelectorAll('button').forEach(x=>{ const on=x.dataset.mode===mode; x.className=on?'on-'+mode:''; x.setAttribute('aria-pressed',on?'true':'false'); }); };
+    [['cash','Cash'],['online','Online']].forEach(([value,text])=>{
+      const b=document.createElement('button'); b.type='button'; b.textContent=text; b.dataset.mode=value;
+      b.onclick=()=>{ allInGroup.forEach(r=>{ r.status='partial'; r.paidMode=value; }); paintMode(); showDue(); renderAnalysis(); };
+      modeSeg.append(b);
+    });
+    paintMode();
+    paidRow.append(paidLabel,paidInput,modeLabel,modeSeg,dueText);
 
     sub.append(chip,personRow,note,seg,paidRow);
     foot.append(sub);
@@ -1293,7 +1311,7 @@ function rowsForDate(date,useSavedFallback=false){
 function statusTotalsFor(list){
   const st={cash:0,online:0,credit:0,check:0,partialDue:0};
   list.forEach(r=>{const s=normStatus(r.status);
-    if(s==='partial'){ st.partialDue+=dueOf(r); st[r.paidMode==='online'?'online':'cash']+=Math.min(+r.amount||0,+r.paidAmount||0); }
+    if(s==='partial'){ st.partialDue+=dueOf(r); st[paidModeOf(r)]+=Math.min(+r.amount||0,+r.paidAmount||0); }
     else st[s]=(st[s]||0)+(+r.amount||0);});
   return st;
 }
@@ -1380,7 +1398,7 @@ function renderAnalysis(){
   aRows.forEach(r=>{
     const name=(r.person||'').trim()||'No name written';
     const old=byPerson.get(name)||{name,total:0,cash:0,online:0,credit:0,check:0,partialDue:0,bills:new Set()};
-    old.total+=+r.amount||0; const st=normStatus(r.status); if(st==='partial'){ old.partialDue+=dueOf(r); old[r.paidMode==='online'?'online':'cash']+=Math.min(+r.amount||0,+r.paidAmount||0); } else old[st]=(old[st]||0)+(+r.amount||0); old.bills.add(r.group);
+    old.total+=+r.amount||0; const st=normStatus(r.status); if(st==='partial'){ old.partialDue+=dueOf(r); old[paidModeOf(r)]+=Math.min(+r.amount||0,+r.paidAmount||0); } else old[st]=(old[st]||0)+(+r.amount||0); old.bills.add(r.group);
     byPerson.set(name,old);
   });
   const plist=$('personList'); plist.textContent='';
@@ -1455,7 +1473,7 @@ function creditEntriesFor(name){
     if(target?rowName!==target:rowName!=='') return;
     const due=dueOf(r); if(due<=0) return;
     totalCredit+=due;
-    add(date,{kind:'credit',bill:r.group,qty:+r.qty||0,item:(r.item||'').trim()||'Item',amount:+r.amount||0,due,paidAmount:+r.paidAmount||0,status:normStatus(r.status),note:(r.note||'').trim()});
+    add(date,{kind:'credit',bill:r.group,qty:+r.qty||0,item:(r.item||'').trim()||'Item',amount:+r.amount||0,due,paidAmount:+r.paidAmount||0,paidMode:paidModeOf(r),status:normStatus(r.status),note:(r.note||'').trim()});
   }); };
   const cur=$('saleDate').value||todayISO();
   scanRows(cur,rows.concat(savedCurrentCreditRows()));
@@ -1515,7 +1533,7 @@ function renderCreditPerson(resetReminder=false){
         amt.textContent='-'+money(e.amount);
       }else{
         item.textContent=(e.qty?e.qty+' × ':'')+e.item;
-        sub.textContent='Bill '+e.bill+(e.status==='partial'?' · Bill '+money(e.amount)+', paid '+money(e.paidAmount)+', due '+money(e.due):' · Credit');
+        sub.textContent='Bill '+e.bill+(e.status==='partial'?' · Bill '+money(e.amount)+', paid '+money(e.paidAmount)+' '+(e.paidMode==='online'?'Online':'Cash')+', due '+money(e.due):' · Credit');
         if(e.note) sub.textContent+=' · '+e.note;
         amt.textContent=money(e.due);
       }
@@ -1786,6 +1804,7 @@ function reportLines(){
     'Bills: '+t.bills+'   Quantity: '+t.qty+'   Average bill: '+rs(t.avg),
     'Cash (diary): '+rs(st.cash)+'   Online: '+rs(st.online),
     'Credit: '+rs(st.credit)+'   Partial due: '+rs(st.partialDue)+'   Check: '+rs(st.check),
+    ...(st.partialDue||partialPaidByMode(list).cash||partialPaidByMode(list).online?['Partial paid: Cash '+rs(partialPaidByMode(list).cash)+'   Online '+rs(partialPaidByMode(list).online)]:[]),
     '',
     'Top items:'
   ];
@@ -1799,7 +1818,7 @@ function reportLines(){
     const gt=gr.reduce((s,r)=>s+(+r.amount||0),0);
     const person=(gr.find(r=>(r.person||'').trim())||{}).person||'';
     const status=normStatus(gr[0].status);
-    const pageNo=+((gr[0]||{}).scanPage||0); lines.push('Bill '+group+(pageNo?' - Page '+pageNo:'')+' - '+rs(gt)+' - '+status+(person?' - '+person:''));
+    const pageNo=+((gr[0]||{}).scanPage||0); const paidPart=gr.reduce((sum,r)=>sum+(normStatus(r.status)==='partial'?Math.min(+r.amount||0,+r.paidAmount||0):0),0); const duePart=gr.reduce((sum,r)=>sum+dueOf(r),0); lines.push('Bill '+group+(pageNo?' - Page '+pageNo:'')+' - '+rs(gt)+' - '+status+(status==='partial'?' - paid '+rs(paidPart)+' '+paidModeLabel(gr[0])+', due '+rs(duePart):'')+(person?' - '+person:''));
     gr.forEach(r=>lines.push('   '+r.qty+' x '+r.item+' - '+rs(r.amount)+(dueOf(r)?' (due '+rs(dueOf(r))+')':'')));
   });
   lines.push('','Generated from Star\'s Cafe Sales Diary');
@@ -1869,6 +1888,7 @@ function summaryText(){
   }
   lines.push('Online received: '+money(st.online));
   lines.push('Credit today: '+money(st.credit+st.partialDue)+(st.partialDue?' (partial due '+money(st.partialDue)+')':''));
+  const ppMode=partialPaidByMode(list); if(ppMode.cash||ppMode.online) lines.push('Partial paid: Cash '+money(ppMode.cash)+' | Online '+money(ppMode.online));
   if(st.check) lines.push('Check (not clear): '+money(st.check));
   const creditByPerson=new Map();
   list.forEach(r=>{ const due=dueOf(r); if(due>0){ const name=(r.person||'').trim()||'No name written'; creditByPerson.set(name,(creditByPerson.get(name)||0)+due); } });
@@ -1936,7 +1956,7 @@ $('whatsappReportBtn').onclick=async()=>{
   const {date,list,t,st}=reportData();
   if(!list.length){ setMsg('reportMsg','No record for this date. Nothing to send.',false); return; }
   const file=reportFile();
-  const text="Star's Cafe hisaab - "+prettyDate(date)+'\nTotal sales: '+money(t.total)+' | Bills: '+t.bills+' | Quantity: '+t.qty+'\nCash: '+money(st.cash)+' | Online: '+money(st.online)+' | Credit: '+money(st.credit)+' | Partial due: '+money(st.partialDue);
+  const ppText=partialPaidByMode(list); const text="Star's Cafe hisaab - "+prettyDate(date)+'\nTotal sales: '+money(t.total)+' | Bills: '+t.bills+' | Quantity: '+t.qty+'\nCash: '+money(st.cash)+' | Online: '+money(st.online)+' | Credit: '+money(st.credit)+' | Partial due: '+money(st.partialDue)+((ppText.cash||ppText.online)?'\nPartial paid: Cash '+money(ppText.cash)+' | Online '+money(ppText.online):'');
   if(navigator.canShare && navigator.canShare({files:[file]})){
     try{
       await navigator.share({files:[file],title:"Star's Cafe hisaab "+date,text});
@@ -2598,8 +2618,8 @@ $('newDayDialog').addEventListener('click',event=>{
 });
 $('csvBtn').onclick=()=>{
   const esc=v=>{let t=String(v??''); if(/^[=+\-@\t\r]/.test(t)) t="'"+t; return '"'+t.replaceAll('"','""')+'"';};
-  const lines=[['Date','Bill','Person','Qty','Item','Amount','Payment','Paid Amount','Due','Note'].join(',')];
-  rows.forEach(r=>lines.push([$('saleDate').value,r.group,r.person||'',r.qty,r.item,r.amount,normStatus(r.status),normStatus(r.status)==='partial'?(+r.paidAmount||0):'',dueOf(r)||'',r.note].map(esc).join(',')));
+  const lines=[['Date','Bill','Person','Qty','Item','Amount','Payment','Paid Amount','Paid Mode','Due','Note'].join(',')];
+  rows.forEach(r=>lines.push([$('saleDate').value,r.group,r.person||'',r.qty,r.item,r.amount,normStatus(r.status),normStatus(r.status)==='partial'?(+r.paidAmount||0):'',normStatus(r.status)==='partial'?paidModeLabel(r):'',dueOf(r)||'',r.note].map(esc).join(',')));
   download('stars-cafe-sales-'+($('saleDate').value||'preview')+'.csv',lines.join('\n'),'text/csv');
   setMsg('saveMsg','CSV downloaded.');
 };
